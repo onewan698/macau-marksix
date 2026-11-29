@@ -1,0 +1,732 @@
+# -*- coding: utf-8 -*-
+"""
+生成单文件静态站 site/index.html (v3: 会员制 + 防逆向)
+- 游客区(明文): 警示、最新开奖、预测、随机性体检、心理学、实票战绩速览
+- 会员区(XOR加密): 全部842期数据、频率/遗漏图、算法擂台、150期记录
+- 会员卡密: data/members.json (列表)，只以 SHA-256 哈希进入 HTML
+- 加密钥匙: data/site_key.txt (自动生成，勿提交到公开仓库)
+用法: python build_site.py
+"""
+import base64
+import hashlib
+import json
+import random
+import secrets
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, r"D:\澳门六合彩\scripts")
+from fetch_draws import gammq  # noqa: E402
+from ladder_plan import LADDER, win_profit  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+draws = json.loads((ROOT / "data/draws_raw.json").read_text(encoding="utf-8"))
+backtest = json.loads((ROOT / "analysis/backtest2.json").read_text(encoding="utf-8"))
+_real_path = ROOT / "data/real_bets.json"
+real = json.loads(_real_path.read_text(encoding="utf-8")) if _real_path.exists() else None
+_ws = None
+_sp = ROOT / "data/streak_status.json"
+if _sp.exists():
+    try:
+        _ws = json.loads(_sp.read_text(encoding="utf-8"))
+    except ValueError:
+        _ws = None
+
+# ---- 会员/钥匙 ----
+mem_path = ROOT / "data/members.json"
+if mem_path.exists():
+    codes = json.loads(mem_path.read_text(encoding="utf-8"))
+else:
+    codes = ["VIP-2026"]
+    mem_path.write_text(json.dumps(codes, ensure_ascii=False, indent=1), encoding="utf-8")
+key_path = ROOT / "data/site_key.txt"
+if not key_path.exists():
+    key_path.write_text(secrets.token_hex(16), encoding="utf-8")
+KEY = key_path.read_text(encoding="utf-8").strip()
+HASHES = [hashlib.sha256(c.encode()).hexdigest() for c in codes]
+
+draws = sorted(draws, key=lambda d: d["expect"])
+n = len(draws)
+
+_watchlog = []
+if real and real.get("mode") == "watch":
+    from picks import STRATS as _S0
+    _strat0 = _S0[real["strategy"]][1]
+    _bet_dates = {b["date"] for b in real.get("bets", [])}
+    for _i in range(max(30, len(draws) - 20), len(draws)):
+        _d0 = datetime.strptime(draws[_i]["openTime"][:10], "%Y-%m-%d").date()
+        _hit0 = draws[_i]["special"] in _strat0(draws[:_i], _d0)
+        _watchlog.append({"d": str(_d0), "e": draws[_i]["expect"], "s": draws[_i]["special"],
+                          "hit": _hit0, "bet": str(_d0) in _bet_dates})
+
+# ---- B 组方案: 20号(策略10+随机10), 4档 200/300/500/900, 中了或连亏4期回200 ----
+B_LAD = [200, 300, 500, 900]
+def _b_picks(hist, date_):
+    base = sorted(int(x) for x in _STRAT_B(hist, date_))
+    rng = random.Random(int(hashlib.md5(str(date_).encode()).hexdigest()[:12], 16))
+    extra = rng.sample([x for x in range(1, 50) if x not in base], 20 - len(base))
+    return sorted(base + extra)
+
+_stratB_raw = None
+_b_stat = None
+_b_picks_next = None
+try:
+    from picks import STRATS as _SB
+    _stratB_raw = _SB["日干五行相生"][1]
+    _STRAT_B = _stratB_raw
+    _last_d = datetime.strptime(draws[-1]["openTime"][:10], "%Y-%m-%d").date()
+    _nd = _last_d + timedelta(days=1)
+    _b_picks_next = _b_picks([d for d in draws if d["openTime"][:10] < str(_nd)], _nd)
+    # 回测: 固定4档, 中了重置, 连亏4期也重置
+    _bank = 0.0
+    _lvl = 0
+    _hits = _runs = 0
+    _streak = _mx = 0
+    _peak = _dd = 0.0
+    _eq = []
+    for _i in range(30, len(draws)):
+        _d = datetime.strptime(draws[_i]["openTime"][:10], "%Y-%m-%d").date()
+        _pk = set(_b_picks(draws[:_i], _d))
+        _s = B_LAD[_lvl]
+        _hit = draws[_i]["special"] in _pk
+        _bank += round(_s * 1.35) if _hit else -_s
+        _eq.append(_bank)
+        if _hit:
+            _hits += 1
+            _streak = 0
+            _lvl = 0
+        else:
+            _streak += 1
+            _mx = max(_mx, _streak)
+            _lvl += 1
+            if _lvl >= 4:
+                _runs += 1
+                _lvl = 0
+    for _v in _eq:
+        _peak = max(_peak, _v)
+        _dd = max(_dd, _peak - _v)
+    _n_days = len(_eq)
+    _b_stat = {"days": _n_days, "hits": _hits, "rate": round(_hits / _n_days * 100, 1),
+               "profit": round(_bank), "annual": round(_bank / _n_days * 365),
+               "max_streak": _mx, "drawdown": round(_dd), "reset_runs": _runs}
+
+    # 当前状态 + 最近 10 期日志
+    _log = []
+    _lvl2 = 0
+    _closs = 0          # 本轮已亏
+    for _i in range(max(30, len(draws) - 10), len(draws)):
+        _d = datetime.strptime(draws[_i]["openTime"][:10], "%Y-%m-%d").date()
+        _pk = set(_b_picks(draws[:_i], _d))
+        _s = B_LAD[_lvl2]
+        _hit = draws[_i]["special"] in _pk
+        _pnl = round(_s * 1.35) if _hit else -_s
+        _log.append({"d": str(_d), "e": draws[_i]["expect"], "s": draws[_i]["special"],
+                     "hit": _hit, "level": _lvl2 + 1, "stake": _s, "pnl": _pnl})
+        if _hit:
+            _lvl2, _closs = 0, 0
+        else:
+            _closs += _s
+            _lvl2 += 1
+            if _lvl2 >= 4:
+                _lvl2, _closs = 0, 0
+    _b_status = {"level": _lvl2 + 1, "stake": B_LAD[_lvl2],
+                 "misses_in_cycle": _lvl2, "cycle_loss": _closs,
+                 "next_action": ("连亏 4 期后已回到 200" if _lvl2 == 0 else
+                                 "下一期第 %d 档 %d 元" % (_lvl2 + 1, B_LAD[_lvl2]))}
+except Exception as _e:
+    _b_status, _log = None, []
+
+
+# ---- 统计 ----
+freq = {i: 0 for i in range(1, 50)}
+sp_freq = {i: 0 for i in range(1, 50)}
+last = {i: -1 for i in range(1, 50)}
+color_cnt = {"红波": 0, "蓝波": 0, "绿波": 0}
+zodiac_cnt = {}
+for idx, d in enumerate(draws):
+    for x in d["numbers"]:
+        freq[x] += 1
+    s = d["special"]
+    freq[s] += 1
+    sp_freq[s] += 1
+    last[s] = idx
+    if d["special_color"] in color_cnt:
+        color_cnt[d["special_color"]] += 1
+    zodiac_cnt[d["special_zodiac"]] = zodiac_cnt.get(d["special_zodiac"], 0) + 1
+
+exp_any = n * 7 / 49
+chi2_any = sum((freq[i] - exp_any) ** 2 / exp_any for i in range(1, 50))
+p_any = gammq(24.0, chi2_any / 2)
+exp_sp = n / 49
+chi2_sp = sum((sp_freq[i] - exp_sp) ** 2 / exp_sp for i in range(1, 50))
+p_sp = gammq(24.0, chi2_sp / 2)
+missing = [n - 1 - last[i] if last[i] >= 0 else n for i in range(1, 50)]
+
+dates = [d["openTime"][:10] for d in draws]
+gaps = []
+for a, b in zip(dates, dates[1:]):
+    da = datetime.strptime(a, "%Y-%m-%d")
+    db = datetime.strptime(b, "%Y-%m-%d")
+    if (db - da).days >= 3:
+        gaps.append({"from": a, "to": b, "days": (db - da).days - 1})
+
+tn = backtest["tonight"]["picks"]
+flagship = backtest["flagship"]
+pred = {"flagship": tn[flagship], "flag_name": flagship}
+# 实票方案优先：显示正在下注的那一期的票面号码
+_pend = [b for b in (real or {}).get("bets", []) if b.get("state") == "pending"]
+if _pend and _pend[-1].get("picks"):
+    pred["flagship"] = _pend[-1]["picks"]
+    pred["flag_name"] = "%s（实票同款）" % (real or {}).get("strategy", flagship)
+elif real and real.get("mode") == "watch":
+    # 观察模式无在途票：直接算下一期策略号
+    from datetime import timedelta as _td
+    from picks import STRATS as _S
+    _last = datetime.strptime(draws[-1]["openTime"][:10], "%Y-%m-%d").date()
+    _nd = _last + _td(days=1)
+    _hist = [d for d in draws if d["openTime"][:10] < str(_nd)]
+    pred["flagship"] = sorted(int(x) for x in _S[real["strategy"]][1](_hist, _nd))
+    pred["flag_name"] = "%s（观察模式·下一期参考）" % real["strategy"]
+
+def draw_pack(d):
+    return {"e": d["expect"], "d": d["openTime"][:10], "n": d["numbers"],
+            "s": d["special"], "sc": d["special_color"], "sz": d["special_zodiac"],
+            "c": d["colors"], "z": d["zodiacs"]}
+
+guest = {
+    "updated": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    "n": n, "range": [dates[0], dates[-1]],
+    "latest": draw_pack(draws[-1]),
+    "recent15": [draw_pack(d) for d in draws[-15:]],
+    "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
+    "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
+    "planB": ({"picks": _b_picks_next, "lad": B_LAD, "stat": _b_stat,
+               "status": _b_status, "log": _log} if _b_picks_next else None),
+    "real": ({"plan": real.get("plan"), "mode": real.get("mode", "ladder"),
+              "strategy": real["strategy"],
+              "bank0": real.get("bank0"), "ladder": real.get("ladder"),
+              "min_profit": real.get("min_profit"),
+              "watch": (_ws if (real and real.get("mode") == "watch") else None),
+              "watchlog": _watchlog,
+              "bets": real["bets"][-5:],
+              "settled": sum(1 for b in real["bets"] if b["state"] != "pending"),
+              "wins": sum(1 for b in real["bets"] if b.get("win")),
+              "cum": sum(b["profit"] or 0 for b in real["bets"] if b["state"] != "pending"),
+              "total_bets": len(real["bets"])} if real else None),
+}
+member_data = {
+    "freq": [freq[i] for i in range(1, 50)],
+    "expAny": round(exp_any, 1),
+    "missing": missing,
+    "draws": [draw_pack(d) for d in draws],
+    "bt": backtest, "real": real,
+}
+
+raw = json.dumps(member_data, ensure_ascii=True).encode()
+enc = bytes(b ^ ord(KEY[i % len(KEY)]) for i, b in enumerate(raw))
+ENC = base64.b64encode(enc).decode()
+
+HTML = r"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>澳门六合彩 · 数据档案馆（非官方）</title>
+<style>
+  :root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--tx:#e8eaf0;--dim:#9aa3b2;
+        --red:#e05252;--blue:#4a90d9;--green:#3aa76d;--gold:#d9a441;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font-family:"Microsoft YaHei",system-ui,sans-serif;line-height:1.6}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px;user-select:none}
+  header h1{font-size:26px;margin:8px 0 2px}
+  header .sub{color:var(--dim);font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card h2{font-size:15px;color:var(--gold);margin-bottom:10px}
+  .balls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .ball{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px}
+  .ball.sm{width:26px;height:26px;font-size:12px}
+  .r{background:var(--red)}.b{background:var(--blue)}.g{background:var(--green)}
+  .kpi{display:flex;gap:22px;flex-wrap:wrap;margin-top:6px}
+  .kpi div{font-size:13px;color:var(--dim)}
+  .kpi b{display:block;font-size:20px;color:var(--tx)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--dim);font-weight:400}
+  .num{font-variant-numeric:tabular-nums}
+  .pos{color:var(--green)}.neg{color:var(--red)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+  .chip{background:#222633;border:1px solid var(--line);border-radius:16px;padding:2px 10px;font-size:13px}
+  .legend{font-size:12px;color:var(--dim);margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px;vertical-align:middle}
+  .muted{color:var(--dim);font-size:12px}
+  footer{margin:26px 0 40px;color:var(--dim);font-size:12px}
+  footer a{color:#7fb2e5}
+  svg{width:100%;height:auto;display:block}
+  #memberWrap{display:none}
+  .lockcard{border:1px dashed #3a4152;border-radius:12px;padding:26px;margin-top:14px;text-align:center;color:var(--dim)}
+  .lockcard .big{font-size:17px;color:var(--tx)}
+  .lockcard .gold{color:var(--gold)}
+  .login input{background:#0f1115;border:1px solid var(--line);border-radius:8px;color:var(--tx);padding:9px 12px;font-size:14px;width:220px}
+  .login button{background:var(--gold);border:none;border-radius:8px;color:#1a1200;font-weight:700;padding:10px 18px;font-size:14px;margin-left:8px;cursor:pointer}
+  #wm{position:fixed;right:10px;bottom:8px;font-size:11px;color:#555d6d;pointer-events:none;z-index:99}
+  #mask{position:fixed;inset:0;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>澳门六合彩 · 数据档案馆</h1>
+    <div class="sub">非官方第三方开奖记录 + 统计分析 + 策略回测 ｜ 样本 <span id="sample"></span></div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>最新开奖</h2>
+      <div id="latest"></div>
+      <h2 style="margin-top:16px">下一期参考（纯统计娱乐）</h2>
+      <div class="muted">实票策略 <b id="flagName" style="color:#d9a441;font-weight:400"></b>：</div><div class="chips" id="pFlag"></div>
+      <div class="muted" style="margin-top:12px;border-top:1px dashed #262b36;padding-top:8px">⏱ 距下期开奖 · 每天 <b style="color:#d9a441">21:32:50</b> 本站自动刷新：<b id="cd" style="color:#d9a441">--:--:--</b></div>
+    </div>
+    <div class="card">
+      <h2>随机性体检（全样本）</h2>
+      <div class="kpi" id="kpis"></div>
+      <div class="legend" style="margin-top:12px" id="gapNote"></div>
+      <h2 style="margin-top:16px">特码波色 / 生肖分布</h2>
+      <div id="cz" class="muted"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>我方实票战绩 <span class="muted" id="realStrat" style="font-weight:400"></span></h2>
+    <div class="muted" id="watchLine" style="display:none;margin-bottom:10px"></div>
+    <div class="kpi" id="realKpi"></div>
+    <div id="realTable" style="margin-top:12px"></div>
+    <div class="legend" id="realNote"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>正式方案：真倍投阶梯（每中一次至少 +30 元）</h2>
+    <div class="legend" style="margin-bottom:10px">每期 10 个特码号，押 1 赔 47；中一次即回第 1 期（20 元）重新计数；连续未中则沿表递进。</div>
+    __LADDERTBL__
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>B 组方案：20 个号（策略10 + 随机10）</h2>
+    <div class="legend" style="margin-bottom:10px">每期 20 个号 × 10 元 = 200 元起压；中了回 200，连 4 期未中也回 200（该轮亏 1,900）。</div>
+    <div id="planB"></div>
+  </div>
+
+  <div class="card login" style="margin-top:14px">
+    <h2>会员中心</h2>
+    <div id="loginBox">
+      <p class="muted" style="margin-bottom:10px">会员专属：__NDRAW__ 期全量数据 · 频率/遗漏图谱 · 15 算法擂台与资金曲线 · 150 期完整记录。卡密由站长私发（本机记住登录）。</p>
+      <input id="code" placeholder="输入会员卡密" autocomplete="off">
+      <button id="goBtn">解锁</button>
+      <span id="loginMsg" class="neg" style="font-size:13px;margin-left:10px"></span>
+    </div>
+    <div id="memberMeta" class="muted" style="display:none"></div>
+  </div>
+
+  <div id="memberWrap"></div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>庄家为什么必赢：数学 + 心理学</h2>
+    <div class="kpi" id="psyKpi"></div>
+    <p style="margin-top:14px;font-size:14px"><b style="color:#d9a441">庄家的本质：他不跟你对赌，他只抽水。</b>
+    47 倍赔率 = 公允值 49 倍打了 <b>95.9 折</b>。无论开出什么号、无论你怎么选号，庄家稳收投注额的 4.08%。
+    你赌的是运气，方差巨大；庄家赌的是大数定律——投注池越大，他的利润率越逼近一条水平线。
+    散户里总有天天中奖的人，那是你的方差；对庄家来说，那只是他的收入。</p>
+    <p style="margin-top:10px;font-size:14px;color:#9aa3b2">这就是「庄家必赢」四个字的全部含义：<b style="color:#e8eaf0">它不是运气好，是一门方差被人数抹平的生意。</b></p>
+    <h2 style="margin-top:18px">庄家拿捏散户的四层手法</h2>
+    <div style="font-size:13.5px;line-height:1.9">
+    <b class="neg">① 认知层 — 让你相信「你能算」。</b>走势图、冷热号、遗漏表、预测大师，全是获客工具。本站 15 种算法交叉回测：「22.2% 中奖率的冠军」折算约 1 倍标准差（p≈0.3），是运气不是实力（Tversky 小数定律）；但你只看见冠军海报，12 个爆仓算法无人提起（幸存者偏差）。另外「自己选号」会让你下注更狠——Langer 1975 的控制错觉实验：自选号码的人愿意押更多钱，尽管概率纹丝不动。<br>
+    <b class="neg">② 情绪层 — 亏钱比赚钱疼两倍。</b>前景理论：亏 100 元的痛苦 ≈ 赢 100 元快乐的两倍。于是连黑之后你会「倍投回本」，注额像滚雪球；而赔率表上永远写着「每注限红 XXX」——庄家不怕你赢，怕你不来，更怕你的钱比他的多。我们的回测里，倍投×2 的算法 10 连黑就击穿本金。<br>
+    <b class="neg">③ 强化层 — 把你放进斯金纳箱。</b>每天 21:32 准时开奖 + 偶尔中的小奖 = 变率强化，老虎机同款里黏性最强的时间表。「就差 1 个号」是近似命中（near-miss），大脑把它误读成「差点就赢了」，下一期的投注意愿反而上升——差 1 号和差 10 号，在数学上是同一种输。<br>
+    <b class="neg">④ 框架层 — 让钱不像钱。</b>「2 元一注」奶茶化定价，掏钱的痛感被抹平；+70 被贴上「庄家的钱」标签立刻滚回去再押（winning let ride）；「都投了这么多了」是沉没成本；满屏的中大奖捷报是可得性启发——你从没见过爆仓者的新闻，因为爆仓者不上海报。</div>
+    <h2 style="margin-top:18px">你的每一步，庄家都有对策</h2>
+    <div id="psyTable"></div>
+    <h2 style="margin-top:18px">怎么反拿捏（不亏心法）</h2>
+    <div style="font-size:13.5px;line-height:1.9;color:#cfd5e0">
+    ① 固定小额现金流：按计划阶梯下注，输赢不改节奏；② 买完即「提款」——这 0.82 元是当晚的娱乐票价，不是投资；
+    ③ 中奖 +74 请离场，绝不把奖金再押回去；④ 不看走势图、不追冷号、不倍投；
+    ⑤ 本金撑不过 30 天（600 元）就不要开始；⑥ 记住这个游戏的唯一「庄家必赢」版答案：<b style="color:#d9a441">自己当庄家</b>——开网站、做代理、卖数据。所以我们搭了这个站，抽水心理学，也抽流量的水。
+    </div>
+  </div>
+
+  <div class="lockcard" id="lockHint">🔒 <span class="big">图表库、算法擂台与完整记录为<span class="gold">会员内容</span></span><br>
+  <span class="muted">上面的开奖、体检与心理学为游客免费区 —— 往下滚到「会员中心」输入卡密解锁全部内容</span></div>
+</div>
+<div id="wm"></div>
+<div id="mask"></div>
+<script>
+var G = __GUEST__;
+var ENC = "__ENC__";
+var KH = "__KHA__" + "__KHB__";
+var HASHES = __HASHES__;
+var K1 = "__K1__", K2 = "__K2__";var CMAP = {"红波":"r","蓝波":"b","绿波":"g"};
+var CVAL = {"红波":"#e05252","蓝波":"#4a90d9","绿波":"#3aa76d"};
+var RED = new Set([1,2,7,8,12,13,18,19,23,24,29,30,34,35,40,45,46]);
+var BLU = new Set([3,4,9,10,14,15,20,25,26,31,36,37,41,42,47,48]);
+
+function sha256(msg){
+  function rotr(x,n){return ((x>>>n)|(x<<(32-n)))>>>0;}
+  var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+         0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+         0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+         0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+         0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+         0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+         0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+         0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  var bytes=[],i,t;
+  for(i=0;i<msg.length;i++){var c0=msg.charCodeAt(i);if(c0>127)return null;bytes.push(c0);}
+  var bitLen=bytes.length*8;
+  bytes.push(0x80);
+  while(bytes.length%64!==56)bytes.push(0);
+  bytes.push(0,0,0,0,(bitLen>>>24)&255,(bitLen>>>16)&255,(bitLen>>>8)&255,bitLen&255);
+  var W=new Array(64);
+  for(var off=0;off<bytes.length;off+=64){
+    for(t=0;t<16;t++)W[t]=((bytes[off+4*t]<<24)|(bytes[off+4*t+1]<<16)|(bytes[off+4*t+2]<<8)|bytes[off+4*t+3])>>>0;
+    for(t=16;t<64;t++){
+      var x=W[t-15],y=W[t-2];
+      W[t]=(W[t-16]+((rotr(x,7)^rotr(x,18)^(x>>>3))>>>0)+W[t-7]+((rotr(y,17)^rotr(y,19)^(y>>>10))>>>0))>>>0;
+    }
+    var a=H[0],b=H[1],c2=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(t=0;t<64;t++){
+      var t1=(h+((rotr(e,6)^rotr(e,11)^rotr(e,25))>>>0)+((e&f)^(~e&g))+K[t]+W[t])>>>0;
+      var t2=(((rotr(a,2)^rotr(a,13)^rotr(a,22))>>>0)+((a&b)^(a&c2)^(b&c2)))>>>0;
+      h=g;g=f;f=e;e=(d+t1)>>>0;d=c2;c2=b;b=a;a=(t1+t2)>>>0;
+    }
+    H[0]=(H[0]+a)>>>0;H[1]=(H[1]+b)>>>0;H[2]=(H[2]+c2)>>>0;H[3]=(H[3]+d)>>>0;
+    H[4]=(H[4]+e)>>>0;H[5]=(H[5]+f)>>>0;H[6]=(H[6]+g)>>>0;H[7]=(H[7]+h)>>>0;
+  }
+  var out='';
+  for(t=0;t<8;t++)out+=('00000000'+H[t].toString(16)).slice(-8);
+  return out;
+}
+function pad2(x){return String(x).padStart(2,'0');}
+function ball(num,color,small){
+  return '<span class="ball '+(small?'sm ':'')+CMAP[color]+'">'+pad2(num)+'</span>';
+}
+function chips(id,nums){
+  document.getElementById(id).innerHTML=nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join('');
+}
+
+// ================= 游客区 =================
+document.getElementById('sample').textContent=G.n+' 期（'+G.range[0]+' ~ '+G.range[1]+'）';
+var L=G.latest;
+document.getElementById('latest').innerHTML=
+  '<div class="muted">第 '+L.e+' 期 · '+L.d+' · 每天 21:32 开奖</div>'+
+  '<div class="balls" style="margin-top:8px">'+L.n.map(function(x,i){return ball(x,L.c[i]);}).join(' ')+'</div>'+
+  '<div class="balls" style="margin-top:10px"><span class="muted" style="margin-right:6px">特码</span>'+
+  ball(L.s,L.sc)+'<span class="muted">'+L.sc+' · '+L.sz+'</span></div>'+
+  '<div class="muted" style="margin-top:10px">最近 15 期特码走势：'+G.recent15.map(function(d){return pad2(d.s);}).join(' → ')+'</div>';
+chips('pFlag',G.pred.flagship);
+document.getElementById('flagName').textContent='· '+G.pred.flag_name;
+
+var kpi=document.getElementById('kpis');
+function kpiItem(l,v,s){kpi.innerHTML+='<div>'+l+'<b>'+v+'</b><span class="muted">'+s+'</span></div>';}
+kpiItem('全部位置均匀性','p = '+G.chi2.any[1],'卡方 '+G.chi2.any[0]+'（df=48）');
+kpiItem('特码均匀性','p = '+G.chi2.sp[1],'卡方 '+G.chi2.sp[0]);
+kpiItem('理论中奖率','20.4%','10/49，任何算法都改变不了');
+kpiItem('日投 20 元的期望盈亏','-0.82 元/期','赔率 47：47/49-1 = 4.08% 抽水');
+document.getElementById('cz').innerHTML=
+  Object.entries(G.color).map(function(p){return '<span style="color:'+CVAL[p[0]]+'">'+p[0]+' '+p[1]+'</span>';}).join(' ｜ ')+
+  '<br>生肖: '+Object.entries(G.zodiac).sort(function(a,b){return b[1]-a[1];}).map(function(p){return p[0]+' '+p[1];}).join(' · ');
+document.getElementById('gapNote').innerHTML='数据断档：'+
+  G.gaps.map(function(g){return g.from+' → '+g.to+'（缺 '+g.days+' 天）';}).join('；')+
+  '。<b class="neg">天天开奖的彩种连续近两个月停开，是"非官方"最直观的注脚。</b>';
+
+if(G.real){
+  document.getElementById('realStrat').textContent='· 方案：'+(G.real.plan||'')+' / 选号：'+G.real.strategy;
+  document.getElementById('realKpi').style.display='none';
+  var w=G.real.watch,wl=document.getElementById('watchLine');
+  if(w&&wl){wl.style.display='block';wl.innerHTML='观察模式 · 连黑 <b style="color:#d9a441">'+w.streak+' 期</b> '+(w.signal?'🚨 已达 '+w.entry_after+' 期，下一期可进场':'（差 '+(w.entry_after-w.streak)+' 期触发进场）');}
+  var realBox=document.getElementById('realTable');
+  if(G.real.bets&&G.real.bets.length){
+    var rl='<table><tr><th>开奖日</th><th>状态</th><th>档位</th><th>注额</th><th>投注号码</th><th>特码</th><th>盈亏</th></tr>';
+    G.real.bets.slice().reverse().forEach(function(b){
+      var st=b.state==='pending'?'<span style="color:#d9a441">待开奖</span>':(b.win?'<span class="pos">中奖 +'+(b.profit>0?b.profit:0)+'</span>':'<span class="neg">未中 -'+(b.stake||b.cost||20)+'</span>');
+      rl+='<tr><td class="num">'+b.date+'</td><td>'+st+'</td><td class="num">'+(b.level||1)+'</td><td class="num">'+(b.stake||b.cost||20)+'</td><td>'+
+          b.picks.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+
+          '</td><td class="num">'+(b.special!=null?pad2(b.special):'—')+'</td>'+
+          '<td class="num '+(b.profit==null?'':(b.profit>=0?'pos':'neg'))+'">'+(b.profit==null?'—':(b.profit>=0?'+':'')+b.profit)+'</td></tr>';
+    });
+    realBox.innerHTML=rl+'</table>';
+  }else{
+    realBox.innerHTML='';
+  }
+  if(G.real.watchlog&&G.real.watchlog.length){
+    var wl='<div class="legend" style="margin-top:12px">连黑观察（策略命中情况）</div><table><tr><th>日期</th><th>期号</th><th>特码</th><th>策略</th></tr>';
+    G.real.watchlog.slice().reverse().forEach(function(r){
+      wl+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">未中</span>')+'</td></tr>';
+    });
+    realBox.innerHTML+=wl+'</table>';
+  }
+  document.getElementById('realNote').innerHTML=(G.real.mode==='watch'
+    ?'观察模式：等「日干五行相生」连黑 '+((G.real.watch&&G.real.watch.entry_after)||8)+' 期后，下一期进场（第 9 档 100 元起），第 12 档止损；中一次即回起点、继续观察。观察期间不产生票。'
+    :'阶梯实票：每期 10 个特码号，押 1 赔 47；注额按档位递增，中奖回 20 元重新计数。');
+}
+
+// ---- 庄家心理学 ----
+(function(){
+  var pk=document.getElementById('psyKpi');
+  function pi(l,v,s){pk.innerHTML+='<div>'+l+'<b>'+v+'</b><span class="muted">'+s+'</span></div>';}
+  var p20=Math.pow(39/49,20);
+  pi('庄家抽水率','4.08%','47 = 49 × 0.959，写死在赔率里');
+  pi('若日投注池 100 万','庄家日赚 4.08 万','大数定律：池子越大，利润率越平');
+  pi('散户日投 20 元的期望','-298 元/年','0.0408 × 20 × 365');
+  pi('连续 20 天颗粒无收',''+(p20*100).toFixed(1)+'%','全样本里期望出现 ≈'+Math.round(G.n*p20*(39/49))+' 次——倍投杀手');
+  var rows=[
+    ['你追「41 已遗漏 126 期，该出了」','固定赔率不因遗漏改变：遗漏 126 期和 1 期的票一个价','追冷 = 原价买随机票，抽水照付'],
+    ['你连红加注，「手感来了」','投注额翻倍，抽水同比例翻倍','你的火热手感是庄家的成交量'],
+    ['你连黑 10 期后倍投','限红与你的本金卡死指数增长','庄家资金无限，你的不是'],
+    ['你 +74 立刻拿奖金再买 94','「庄家的钱」标签让你免痛续注','刚赢的方差立刻还给数学'],
+    ['你每晚研究走势图再下单','免费走势图 & 冷热榜是最强的推销员','你 21:32 准时打卡上贡'],
+  ];
+  var t='<table><tr><th>你的动作</th><th>庄家的对策</th><th>结局</th></tr>';
+  rows.forEach(function(r){t+='<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="muted">'+r[2]+'</td></tr>';});
+  document.getElementById('psyTable').innerHTML=t+'</table>';
+})();
+
+// ================= 会员区 =================
+function memberHTML(){
+  return '<div class="card" style="margin-top:14px"><h2>号码出现频率（全部 7 个位置，虚线 = 期望值）</h2><div id="freqChart"></div></div>'+
+  '<div class="card" style="margin-top:14px"><h2>特码遗漏（距上次开出的期数）</h2><div id="missChart"></div></div>'+
+  '<div class="card" style="margin-top:14px"><h2>算法擂台：15 种算法交叉回测 · 每天 10 个特码号 × 2 元，押 1 赔 47（本金 500 元）</h2><div id="btTable"></div>'+
+  '<h2 style="margin-top:18px">样本外验证：上半场冠军 → 下半场表现</h2><div id="oosTable"></div>'+
+  '<h2 style="margin-top:18px">资金曲线（线性刻度，粗线 = 保本 500 元，中途断线 = 爆仓出局）</h2><div id="eqChart"></div><div class="legend" id="btNote"></div></div>'+
+  '<div class="card" style="margin-top:14px"><h2>实票完整账本 <span id="realFull"></span></h2><div id="realTable2"></div></div>'+
+  '<div class="card" style="margin-top:14px"><h2>开奖记录（最近 <span id="tblN"></span> 期）</h2><div id="tbl"></div></div>';
+}
+function bars(vals,colors,expected,height){
+  var W=1060,H=height||240,P=24,max=Math.max.apply(null,vals.concat(expected?[expected]:[]))*1.08;
+  var bw=(W-P*2)/vals.length;
+  var s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+  if(expected){var yE=H-24-(expected/max)*(H-48);
+    s+='<line x1="'+P+'" y1="'+yE+'" x2="'+(W-P)+'" y2="'+yE+'" stroke="#9aa3b2" stroke-dasharray="5,5" stroke-width="1"/>';}
+  vals.forEach(function(v,i){
+    var h=(v/max)*(H-48),x=P+i*bw+bw*0.12;
+    s+='<rect x="'+x.toFixed(1)+'" y="'+(H-24-h).toFixed(1)+'" width="'+(bw*0.76).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+(colors?colors(i):'#4a90d9')+'" rx="1"><title>'+(i+1)+': '+v+'</title></rect>';
+    s+='<text x="'+(x+bw*0.38).toFixed(1)+'" y="'+(H-8)+'" font-size="10" fill="#9aa3b2" text-anchor="middle">'+(i+1)+'</text>';
+  });
+  return s+'</svg>';
+}
+function renderMember(D){
+  var wColor=function(i){var v=i+1;return RED.has(v)?CVAL['红波']:BLU.has(v)?CVAL['蓝波']:CVAL['绿波'];};
+  document.getElementById('freqChart').innerHTML=bars(D.freq,wColor,D.expAny,260);
+  var maxMiss=Math.max.apply(null,D.missing);
+  document.getElementById('missChart').innerHTML=bars(D.missing,function(i){return D.missing[i]>maxMiss*0.7?'#d9a441':'#5b6577';},null,220);
+
+  var runs=D.bt.runs;
+  function fmtP(v){return v==null?'爆仓':(v>=0?'+':'')+v.toLocaleString();}
+  var t='<table><tr><th>算法</th><th>门派</th><th>中奖率</th><th>盈亏</th><th>最大回撤</th><th>最长连黑</th><th>爆仓日</th><th>上半场</th><th>下半场</th></tr>';
+  runs.forEach(function(r){
+    t+='<tr><td>'+r.name+'</td><td>'+r.cat+'</td><td class="num">'+(r.win_rate*100).toFixed(1)+'%</td>'+
+       '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+fmtP(r.profit)+'</td>'+
+       '<td class="num">'+r.max_drawdown.toLocaleString()+'</td><td class="num">'+r.worst_loss_streak+'</td>'+
+       '<td>'+(r.ruin_date||'—')+'</td><td class="num">'+fmtP(r.half1_profit)+'</td><td class="num">'+fmtP(r.half2_profit)+'</td></tr>';
+  });
+  document.getElementById('btTable').innerHTML=t+'</table>';
+  var o='<table><tr><th>上半场冠军</th><th>上半场盈亏</th><th>下半场（样本外）</th></tr>';
+  D.bt.oos_top3.forEach(function(x){o+='<tr><td>'+x.name+'（'+x.cat+'）</td><td class="num">'+fmtP(x.half1)+'</td><td class="num '+(x.half2==null?'':(x.half2>=0?'pos':'neg'))+'">'+fmtP(x.half2)+'</td></tr>';});
+  document.getElementById('oosTable').innerHTML=o+'</table>';
+
+  (function(){
+    var W=1060,H=360,P=56,lo=0,hi=D.bt.rule.bank0;
+    runs.forEach(function(r){r.equity.forEach(function(p){if(p.equity!=null){lo=Math.min(lo,p.equity);hi=Math.max(hi,p.equity);}});});
+    var N=runs[0].equity.length;
+    var cols=['#4a90d9','#e05252','#3aa76d','#d9a441','#9a6dd9','#d96d9a','#6dd9c9','#8a8f9c','#c98a4a','#4a6dd9','#6dd94a','#d94a9a','#4ad9c9','#c9c94a','#7a7aff'];
+    var y=function(v){return H-30-((v-lo)/(hi-lo))*(H-60);};
+    var s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+    [lo,0,D.bt.rule.bank0,hi].forEach(function(v){
+      s+='<line x1="'+P+'" y1="'+y(v)+'" x2="'+(W-16)+'" y2="'+y(v)+'" stroke="#262b36" stroke-width="'+(v===D.bt.rule.bank0?1.6:0.6)+'"/>'+
+         '<text x="'+(P-6)+'" y="'+(y(v)+4)+'" font-size="10" fill="#9aa3b2" text-anchor="end">'+Math.round(v)+'</text>';
+    });
+    runs.forEach(function(r,ri){
+      var pts='',pen=false;
+      r.equity.forEach(function(p,i){if(p.equity==null)return;
+        var x=P+(i/N)*(W-P-16);pts+=(pen?'L':'M')+x.toFixed(1)+' '+y(p.equity).toFixed(1)+' ';pen=true;});
+      s+='<path d="'+pts+'" fill="none" stroke="'+cols[ri%15]+'" stroke-width="1.3"/>';
+    });
+    s+='</svg>';
+    var lg='';
+    runs.forEach(function(r,ri){lg+='<span class="dot" style="background:'+cols[ri%15]+'"></span>'+r.name;});
+    document.getElementById('eqChart').innerHTML=s+'<div class="legend">'+lg+'</div>';
+  })();
+  document.getElementById('btNote').innerHTML=
+    '15 种算法的中奖率全部贴着 20.4%（±抽样噪声）——选号改变不了概率。'+
+    '「日干五行相生」「日期密码学」的盈利属于 871 天长跑里的幸存者偏差，样本外验证显示优势并不稳定延续；'+
+    '抽水 4.08% 意味着每投 20 元期望亏 0.82 元，12/15 算法在 500 元本金下爆仓离场。'+
+    '玄学可以信仰，期望值是数学——想「赚到钱」的唯一办法是少投、见好就收。';
+
+  if(D.real){
+    document.getElementById('realFull').textContent='方案：'+(D.real.plan||'')+' / 选号：'+D.real.strategy;
+    if(!D.real.bets||!D.real.bets.length){
+      document.getElementById('realTable2').innerHTML='<div class="legend">暂无实票记录（观察模式，未下注）</div>';
+    }else{
+    var h='<table><tr><th>开奖日</th><th>状态</th><th>档位</th><th>注额</th><th>投注号码</th><th>特码</th><th>盈亏</th><th>余额</th></tr>';
+    D.real.bets.slice().reverse().forEach(function(b){
+      var st=b.state==='pending'?'<span style="color:#d9a441">待开奖</span>':(b.win?'<span class="pos">中奖 +'+(b.profit>0?b.profit:0)+'</span>':'<span class="neg">未中 -'+(b.stake||b.cost||20)+'</span>');
+      h+='<tr><td class="num">'+b.date+'</td><td>'+st+'</td><td class="num">'+(b.level||1)+'</td><td class="num">'+(b.stake||b.cost||20)+'</td><td>'+
+         b.picks.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+
+         '</td><td class="num">'+(b.special!=null?pad2(b.special):'—')+'</td>'+
+         '<td class="num '+(b.profit==null?'':(b.profit>=0?'pos':'neg'))+'">'+(b.profit==null?'—':(b.profit>=0?'+':'')+b.profit)+'</td>'+
+         '<td class="num">'+(b.equity==null?'—':b.equity)+'</td></tr>';
+    });
+    document.getElementById('realTable2').innerHTML=h+'</table>';
+    }
+  }
+  var rows=D.draws.slice(-150).reverse();
+  document.getElementById('tblN').textContent=rows.length;
+  var tb='<table><tr><th>期号</th><th>日期</th><th>开奖号</th><th>特码</th></tr>';
+  rows.forEach(function(r){
+    tb+='<tr><td class="num">'+r.e+'</td><td class="num">'+r.d+'</td><td><span class="balls">'+
+        r.n.map(function(x,i){return ball(x,r.c[i],1);}).join('')+'</span></td><td>'+ball(r.s,r.sc,1)+' <span class="muted">'+r.sc+' '+r.sz+'</span></td></tr>';
+  });
+  document.getElementById('tbl').innerHTML=tb+'</table>';
+}
+
+function hx(s){var o='',i;for(i=0;i<s.length;i+=2)o+=String.fromCharCode(parseInt(s.substr(i,2),16)^42);return o;}
+var KEY=hx(K1+K2);
+function normCode(s){
+  s=String(s==null?'':s).trim().toUpperCase();
+  s=s.replace(/[\u2010-\u2015\u2212]/g,'-').replace(/[\u3001\uFF0C,]/g,'-');
+  s=s.replace(/[\uFF01-\uFF5E]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);});
+  return s.replace(/\s+/g,'');
+}
+function decrypt(code){
+  var h=sha256(code);
+  if(!h||(h!==KH&&HASHES.indexOf(h)<0))return null;
+  var bin=atob(ENC),out='';
+  for(var i=0;i<bin.length;i++){
+    out+=String.fromCharCode(bin.charCodeAt(i)^KEY.charCodeAt(i%KEY.length));
+  }
+  try{var D=JSON.parse(out);}catch(e){return null;}
+  D.code=code;
+  return D;
+}
+function unlock(code){
+  code=normCode(code);
+  if(!code)return false;
+  var D=decrypt(code);
+  if(!D)return false;
+  document.getElementById('loginBox').style.display='none';
+  document.getElementById('memberMeta').style.display='block';
+  document.getElementById('memberMeta').textContent='已登录：会员 '+code+' · 本页数据已按会员水印溯源，请勿外传';
+  var wrap=document.getElementById('memberWrap');
+  wrap.innerHTML=memberHTML();
+  renderMember(D);
+  wrap.style.display='block';
+  document.getElementById('lockHint').style.display='none';
+  document.getElementById('wm').textContent='会员 '+code+' · '+G.updated;
+  return true;
+}
+document.getElementById('goBtn').addEventListener('click',function(){
+  var v=normCode(document.getElementById('code').value);
+  if(unlock(v)){try{localStorage.setItem('mhcode',v);}catch(e){}}
+  else document.getElementById('loginMsg').textContent='卡密无效：请核对大小写/连字符，或网站尚未更新到最新构建（见页脚版本号）';
+});
+document.getElementById('code').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('goBtn').click();});
+try{var saved=localStorage.getItem('mhcode');if(saved)unlock(saved);}catch(e){}
+
+// ---- 防逆向（ deterrent 级：提高复制门槛，不承诺破解不能） ----
+document.getElementById('mask').addEventListener('contextmenu',function(e){e.preventDefault();});
+document.addEventListener('contextmenu',function(e){e.preventDefault();});
+document.addEventListener('selectstart',function(e){if(!document.getElementById('code').contains(e.target))e.preventDefault();});
+document.addEventListener('keydown',function(e){
+  if(e.key==='F12'||(e.ctrlKey&&e.shiftKey&&(e.key==='I'||e.key==='J'||e.key==='C'))||
+     (e.ctrlKey&&(e.key==='u'||e.key==='U'))){e.preventDefault();}
+});
+// ---- B 组方案 ----
+(function(){
+  var p=G.planB; if(!p)return;
+  var s='<div class="muted">本期参考 20 号：</div><div class="chips" style="margin-top:6px">'+
+    p.picks.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+  if(p.status){
+    s+='<div class="muted" style="margin-top:10px">当前状态：第 <b style="color:#d9a441">'+p.status.level+'</b> 档（注额 <b style="color:#d9a441">'+p.status.stake+
+       ' 元</b>）｜本轮连黑 '+p.status.misses_in_cycle+' 期 ｜ 本轮已亏 '+p.status.cycle_loss+' 元</div>';
+  }
+  var cum=0;
+  s+='<table style="margin-top:10px"><tr><th>档位</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
+  p.lad.forEach(function(st,i){
+    var gain=Math.round(st*1.35), net=gain-cum;
+    s+='<tr><td class="num">'+(i+1)+'</td><td class="num">'+st+'</td><td class="num">'+cum+'</td><td class="num">'+gain+'</td><td class="num '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+net+'</td></tr>';
+    cum+=st;
+  });
+  s+='</table>';
+  if(p.stat){
+    s+='<div class="legend">回测 '+p.stat.days+' 天：命中率 '+p.stat.rate+'% ｜ 盈亏 '+(p.stat.profit>=0?'+':'')+p.stat.profit+' 元（年 '+p.stat.annual+'）｜ 最长连黑 '+p.stat.max_streak+' 期 ｜ 最大回撤 '+p.stat.drawdown+'</div>';
+  }
+  if(p.log&&p.log.length){
+    s+='<div class="legend" style="margin-top:12px">B 组逐期记录（最近 '+p.log.length+' 期）</div><table><tr><th>日期</th><th>期号</th><th>特码</th><th>档位</th><th>注额</th><th>结果</th></tr>';
+    p.log.slice().reverse().forEach(function(r){
+      s+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td class="num">'+r.level+'</td><td class="num">'+r.stake+'</td><td>'+(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">未中 '+r.pnl+'</span>')+'</td></tr>';
+    });
+    s+='</table>';
+  }
+  document.getElementById('planB').innerHTML=s;
+})();
+
+// ---- 每天 21:32:50 自动刷新 + 开奖倒计时 (上海=UTC+8, 用 UTC 计算不受访客时区影响) ----
+if(typeof location!=='undefined'){
+  try{if(/[?&]r=/.test(location.search))history.replaceState(null,'',location.pathname);}catch(e){}
+  var cd=document.getElementById('cd');
+  function msNext(){
+    var d=new Date();
+    var t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),13,32,50);
+    if(t<=Date.now())t+=864e5;
+    return t-Date.now();
+  }
+  setInterval(function(){
+    var s=Math.floor(msNext()/1000);
+    cd.textContent=String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  },1000);
+  setTimeout(function(){
+    location.href=location.origin+location.pathname+'?r='+Date.now();
+  },msNext()+1500);
+}
+console.log('%c澳门六合彩·数据档案馆','color:#d9a441;font-size:18px');
+console.log('%c会员数据经 XOR 流加密 + 卡密哈希校验：数据防搬运、卡密可逐个吊销。静态站的锁防君子不防工程师——需要真权限请上后端(Cloudflare Pages 免费档即可)。','color:#9aa3b2');
+</script>
+</body>
+</html>
+"""
+
+kH = ''.join('%02x' % (b ^ 42) for b in KEY.encode())
+_rows, _L = [], 0
+for _k, _s in enumerate(LADDER, 1):
+    _g = win_profit(_s)
+    _rows.append((_k, _s, _L, _g, _g - _L))
+    _L += _s
+_ladder_tbl = ('<table><tr><th>期</th><th>注额</th><th>此前累计亏</th>'
+               '<th>中则净赚</th><th>中后净利</th></tr>')
+for _k, _s, _L0, _g, _net in _rows:
+    _p = '1-3' if _k == 1 else ('' if _k in (2, 3) else str(_k))
+    _ladder_tbl += ('<tr><td class="num">%s</td><td class="num">%d</td><td class="num">%d</td>'
+                    '<td class="num">%d</td><td class="num %s">%+d</td></tr>' %
+                    (_p, _s, _L0, _g, 'pos' if _net >= 0 else 'neg', _net))
+_ladder_tbl += '</table>'
+html = (HTML
+        .replace("__GUEST__", json.dumps(guest, ensure_ascii=True))
+        .replace("__NDRAW__", str(n))
+        .replace("__BUILD__", datetime.now().strftime("%Y-%m-%d %H:%M"))
+        .replace("__NCODES__", str(len(codes)))
+        .replace("__LADDERTBL__", _ladder_tbl)
+        .replace("__ENC__", ENC)
+        .replace("__KHA__", HASHES[0][:32])
+        .replace("__KHB__", HASHES[0][32:])
+        .replace("__HASHES__", json.dumps(HASHES[1:]))
+        .replace("__K1__", kH[:32])
+        .replace("__K2__", kH[32:]))
+out = ROOT / "site"
+out.mkdir(exist_ok=True)
+(out / "index.html").write_text(html, encoding="utf-8")
+print("已生成 %s (%.1f KB)" % (out / "index.html", (out / "index.html").stat().st_size / 1024))
+print("会员卡密(首个为站长自用演示): %s" % codes)
+print("提醒: data/members.json 与 data/site_key.txt 不要提交到公开仓库(HTML 里只有哈希)")

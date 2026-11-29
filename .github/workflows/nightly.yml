@@ -1,0 +1,88 @@
+name: nightly
+"on":
+  schedule:
+    - cron: "32 13 * * *"   # 每天北京时间 21:32（UTC 13:32）
+  workflow_dispatch: {}
+  push:
+    paths:
+      - "data/**"
+      - "scripts/**"
+      - "analysis/**"
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 刷新开奖数据（无新数据则 10 秒后再刷一次）
+        run: |
+          before=$(python -c "import json;print(json.load(open('data/draws_raw.json'))[-1]['expect'])")
+          python scripts/fetch_draws.py --days 7 --workers 5 || true
+          after=$(python -c "import json;print(json.load(open('data/draws_raw.json'))[-1]['expect'])")
+          if [ "$before" = "$after" ]; then
+            echo "第一次没有新数据，10 秒后重试 ($before)"
+            sleep 10
+            python scripts/fetch_draws.py --days 7 --workers 5
+          fi
+
+      - name: 结算实票（观察模式）
+        run: python scripts/record_real.py
+
+      - name: 连黑观察
+        run: python scripts/streak_watch.py
+
+      - name: 重建网站
+        run: python scripts/build_site.py
+
+      - name: 冒烟测试
+        run: |
+          python - <<'EOF'
+          import re, pathlib
+          h = pathlib.Path("site/index.html").read_text(encoding="utf-8")
+          m = re.search(r"(?s)<script>(.*)</script>", h)
+          pathlib.Path("/tmp/site.js").write_text(m.group(1), encoding="utf-8")
+          EOF
+          node --check /tmp/site.js
+          node scripts/site_smoke_test.js /tmp/site.js VIP-JAST-VL9Z
+
+      - name: 发布 index.html
+        run: cp site/index.html index.html
+
+      - name: 提交数据与站点
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data index.html
+          if git diff --cached --quiet; then
+            echo "无变化，跳过提交"
+          else
+            git commit -m "nightly update $(date '+%F %R')"
+            git pull --rebase origin main
+            git push origin main
+          fi
+
+      - name: 企业微信推送（未配置 Webhook 时 exit 2 属正常）
+        env:
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+        run: |
+          python scripts/wecom_push.py
+          ec=$?
+          if [ $ec -ne 0 ] && [ $ec -ne 2 ]; then exit $ec; fi
+          [ $ec -eq 2 ] && echo "::notice::企业微信 Webhook 未配置" || true
+
+      - name: 部署到 Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=macau-marksix --branch=main
