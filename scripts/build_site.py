@@ -233,7 +233,7 @@ HTML = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>澳门六合彩 · 数据档案馆（非官方）</title>
+<title>六合彩 · 数据档案馆（非官方）</title>
 <style>
   :root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--tx:#e8eaf0;--dim:#9aa3b2;
         --red:#e05252;--blue:#4a90d9;--green:#3aa76d;--gold:#d9a441;}
@@ -279,7 +279,7 @@ HTML = r"""<!DOCTYPE html>
 <body>
 <div class="wrap">
   <header>
-    <h1>澳门六合彩 · 数据档案馆</h1>
+    <h1>六合彩 · 数据档案馆</h1>
     <div class="sub">非官方第三方开奖记录 + 统计分析 + 策略回测 ｜ 样本 <span id="sample"></span></div>
   </header>
 
@@ -691,7 +691,7 @@ if(typeof location!=='undefined'){
     location.href=location.origin+location.pathname+'?r='+Date.now();
   },msNext()+1500);
 }
-console.log('%c澳门六合彩·数据档案馆','color:#d9a441;font-size:18px');
+console.log('%c六合彩·数据档案馆','color:#d9a441;font-size:18px');
 console.log('%c会员数据经 XOR 流加密 + 卡密哈希校验：数据防搬运、卡密可逐个吊销。静态站的锁防君子不防工程师——需要真权限请上后端(Cloudflare Pages 免费档即可)。','color:#9aa3b2');
 </script>
 </body>
