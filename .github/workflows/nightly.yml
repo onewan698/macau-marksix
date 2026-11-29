@@ -71,18 +71,19 @@ jobs:
             git push origin main
           fi
 
-      - name: 企业微信推送（未配置 Webhook 时 exit 2 属正常）
-        env:
-          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
-        run: |
-          python scripts/wecom_push.py
-          ec=$?
-          if [ $ec -ne 0 ] && [ $ec -ne 2 ]; then exit $ec; fi
-          [ $ec -eq 2 ] && echo "::notice::企业微信 Webhook 未配置" || true
-
       - name: 部署到 Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy site --project-name=macau-marksix --branch=main
+
+      - name: 企业微信推送（未配置 Webhook 时 exit 2 属正常）
+        env:
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+        run: |
+          ec=0
+          python scripts/wecom_push.py || ec=$?
+          if [ $ec -ne 0 ] && [ $ec -ne 2 ]; then echo "wecom 失败 ec=$ec"; exit 1; fi
+          if [ $ec -eq 2 ]; then echo "::notice::企业微信 Webhook 未配置"; fi
+          exit 0
