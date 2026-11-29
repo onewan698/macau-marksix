@@ -1,4 +1,4 @@
-# 澳门六合彩 · 数据档案馆（非官方）
+# 数据档案馆（非官方）
 
 主站 https://301399.xyz （Cloudflare Pages）· 备用 https://onewan698.github.io/macau-marksix/
 

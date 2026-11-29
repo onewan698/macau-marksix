@@ -30,7 +30,7 @@ def build_content():
                    key=lambda d: d["expect"])
     last = draws[-1]
     lines = []
-    lines.append("# 澳门六合彩战报 · %s" % last["openTime"][:10])
+    lines.append("# 数据档案馆战报 · %s" % last["openTime"][:10])
     lines.append("> 期号 <font color=\"info\">%s</font> ｜ 特码 <font color=\"warning\">%02d</font> %s %s" % (
         last["expect"], last["special"], last["special_color"], last["special_zodiac"]))
     st = ROOT / "data/streak_status.json"
