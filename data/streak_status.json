@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-01",
+ "updated": "2026-12-02",
  "strategy": "日干五行相生",
- "streak": 4,
- "last_win": "2026-11-27",
+ "streak": 0,
+ "last_win": "2026-12-02",
  "entry_after": 8,
  "signal": false,
- "next_date": "2026-12-02",
+ "next_date": "2026-12-03",
  "next_picks": [
   1,
   2,
@@ -13,7 +13,7 @@
   4,
   5,
   10,
-  40,
+  11,
   41,
   48,
   49
