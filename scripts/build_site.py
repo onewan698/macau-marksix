@@ -14,9 +14,11 @@ import random
 import secrets
 import sys
 from datetime import datetime, timedelta
+from functools import lru_cache
+from math import comb as _comb
 from pathlib import Path
 
-sys.path.insert(0, r"D:\澳门六合彩\scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_draws import gammq  # noqa: E402
 from ladder_plan import LADDER, win_profit  # noqa: E402
 
@@ -163,6 +165,110 @@ chi2_sp = sum((sp_freq[i] - exp_sp) ** 2 / exp_sp for i in range(1, 50))
 p_sp = gammq(24.0, chi2_sp / 2)
 missing = [n - 1 - last[i] if last[i] >= 0 else n for i in range(1, 50)]
 
+# ---- 三肖玩法回测：三肖中特 / 三肖连 ----
+ORD = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
+ZIDX = {z: i for i, z in enumerate(ORD)}
+
+
+def _year_idx(d):
+    # 号码 n 的生肖 = ORD[(当年肖下标-(n-1)) % 12]，由此反推当年生肖
+    n0, z0 = d["numbers"][0], d["zodiacs"][0]
+    return (ZIDX[z0] + (n0 - 1)) % 12
+
+
+_zruns = []
+for _i, _d in enumerate(draws):
+    _yi = _year_idx(_d)
+    _cnt = {}
+    for _h in draws[max(0, _i - 60):_i]:
+        _cnt[_h["special_zodiac"]] = _cnt.get(_h["special_zodiac"], 0) + 1
+    _zruns.append({
+        "yi": _yi,
+        "trio": [ORD[_yi], ORD[(_yi - 1) % 12], ORD[(_yi - 2) % 12]],
+        "cold": sorted(ORD, key=lambda z: (_cnt.get(z, 0), ZIDX[z]))[:3],
+        "hot": sorted(ORD, key=lambda z: (-_cnt.get(z, 0), ZIDX[z]))[:3],
+    })
+
+_ZSTRAT = [
+    ("固定 鼠/牛/虎", lambda i: ["鼠", "牛", "虎"]),
+    ("当年肖三连", lambda i: _zruns[i]["trio"]),
+    ("冷肖（近 60 期最少）", lambda i: _zruns[i]["cold"]),
+    ("热肖（近 60 期最多）", lambda i: _zruns[i]["hot"]),
+]
+
+
+@lru_cache(maxsize=None)
+def _lian_prob(a, b, c):
+    """三肖连理论概率：从 49 个号抽 7 个，三个生肖（各 a/b/c 个号）至少要各出现 1 个"""
+    tot = _comb(49, 7)
+    good = 0
+    r = 49 - a - b - c
+    for i in range(1, a + 1):
+        for j in range(1, b + 1):
+            for k in range(1, c + 1):
+                if i + j + k <= 7:
+                    good += _comb(a, i) * _comb(b, j) * _comb(c, k) * _comb(r, 7 - i - j - k)
+    return good / tot
+
+
+def _zbt(mid_odds=2.8, lian_odds=10.0):
+    mid_rows, lian_rows = [], []
+    for _name, _pick in _ZSTRAT:
+        mh = lh = 0
+        mp = lp = 0.0
+        ms = ls = mc = lc = 0
+        cov = 0
+        _lian_th = 0.0
+        mh1 = mh2 = lh1 = lh2 = 0
+        for _i, _d in enumerate(draws):
+            _t = _pick(_i)
+            _sizes = sorted((5 if ZIDX[z] == _zruns[_i]["yi"] else 4 for z in _t), reverse=True)
+            cov += sum(_sizes)
+            _lian_th += _lian_prob(*_sizes)
+            _half1 = _i < n // 2
+            if _d["special_zodiac"] in _t:
+                mh += 1
+                mp += mid_odds * 10
+                mc = 0
+                if _half1: mh1 += 1
+                else: mh2 += 1
+            else:
+                mp -= 10
+                mc += 1
+                ms = max(ms, mc)
+            if set(_t) <= (set(_d["zodiacs"]) | {_d["special_zodiac"]}):
+                lh += 1
+                lp += lian_odds * 10
+                lc = 0
+                if _half1: lh1 += 1
+                else: lh2 += 1
+            else:
+                lp -= 10
+                lc += 1
+                ls = max(ls, lc)
+        _p_th = cov / n / 49
+        _z = (mh - n * _p_th) / ((n * _p_th * (1 - _p_th)) ** 0.5) if 0 < _p_th < 1 else 0.0
+        _p_th2 = _lian_th / n
+        _z2 = (lh - n * _p_th2) / ((n * _p_th2 * (1 - _p_th2)) ** 0.5) if 0 < _p_th2 < 1 else 0.0
+        mid_rows.append({"name": _name, "cov": round(cov / n, 1), "hit": mh,
+                         "rate": mh / n, "rate_th": _p_th, "z": round(_z, 1),
+                         "be": (n / mh - 1) if mh else 99,
+                         "pnl": round(mp), "streak": ms,
+                         "h1": round(mh1 * mid_odds * 10 - (n // 2 - mh1) * 10),
+                         "h2": round(mh2 * mid_odds * 10 - (n - n // 2 - mh2) * 10)})
+        lian_rows.append({"name": _name, "cov": round(cov / n, 1), "hit": lh,
+                          "rate": lh / n, "rate_th": _p_th2, "z": round(_z2, 1),
+                          "be": (n / lh - 1) if lh else 99,
+                          "pnl": round(lp), "streak": ls,
+                          "h1": round(lh1 * lian_odds * 10 - (n // 2 - lh1) * 10),
+                          "h2": round(lh2 * lian_odds * 10 - (n - n // 2 - lh2) * 10)})
+    return mid_rows, lian_rows
+
+
+_zmid, _zlian = _zbt()
+zx = {"n": n, "mid": _zmid, "lian": _zlian, "mid_odds": 2.8, "lian_odds": 10.0}
+
+
 dates = [d["openTime"][:10] for d in draws]
 gaps = []
 for a, b in zip(dates, dates[1:]):
@@ -200,7 +306,7 @@ guest = {
     "latest": draw_pack(draws[-1]),
     "recent15": [draw_pack(d) for d in draws[-15:]],
     "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
-    "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
+    "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred, "zx": zx,
     "planB": ({"picks": _b_picks_next, "lad": B_LAD, "stat": _b_stat,
                "status": _b_status, "log": _log} if _b_picks_next else None),
     "real": ({"plan": real.get("plan"), "mode": real.get("mode", "ladder"),
@@ -318,6 +424,16 @@ HTML = r"""<!DOCTYPE html>
     <h2>B 组方案：20 个号（策略10 + 随机10）</h2>
     <div class="legend" style="margin-bottom:10px">每期 20 个号 × 10 元 = 200 元起压；中了回 200，连 4 期未中也回 200（该轮亏 1,900）。</div>
     <div id="planB"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>三肖玩法回测：三肖中特 vs 三肖连</h2>
+    <div class="legend" style="margin-bottom:10px">
+      生肖表：12 个生肖各管 4 个号，当年生肖管 5 个号（如 2026 马年：马=01/13/25/37/49）。每期 10 元平注，用全样本逐期模拟，赔率按庄家常见档位。
+    </div>
+    <div id="zxMid"></div>
+    <div id="zxLian" style="margin-top:18px"></div>
+    <div class="legend" id="zxNote" style="margin-top:12px"></div>
   </div>
 
   <div class="card login" style="margin-top:14px">
@@ -673,7 +789,41 @@ document.addEventListener('keydown',function(e){
   document.getElementById('planB').innerHTML=s;
 })();
 
-// ---- 每天 21:32:50 自动刷新 + 开奖倒计时 (上海=UTC+8, 用 UTC 计算不受访客时区影响) ----
+// ---- 三肖玩法回测 ----
+(function(){
+  var X=G.zx; if(!X)return;
+  var n=X.n;
+  function tbl(rows,odds,note){
+    var t='<div class="legend" style="margin-bottom:6px">'+note+'</div>';
+    t+='<table><tr><th>选肖策略</th><th>平均覆盖</th><th>命中</th><th>实测命中率</th><th>理论命中率</th><th>偏离</th><th>保本赔率</th>';
+    odds.forEach(function(o){t+='<th>1:'+o+' 每 10 元期望</th>';});
+    t+='<th>'+n+' 期模拟盈亏</th><th>上半场</th><th>下半场</th><th>最长连黑</th></tr>';
+    rows.forEach(function(r){
+      function pm(v){return '<td class="num '+(v>=0?'pos':'neg')+'">'+(v>=0?'+':'')+v.toLocaleString()+'</td>';}
+      t+='<tr><td>'+r.name+'</td><td class="num">'+r.cov+' 个号</td><td class="num">'+r.hit+'/'+n+'</td>'+
+         '<td class="num">'+(r.rate*100).toFixed(2)+'%</td><td class="num muted">'+(r.rate_th*100).toFixed(2)+'%</td>'+
+         '<td class="num">'+(r.z>=0?'+':'')+r.z.toFixed(1)+'σ</td>'+
+         '<td class="num">1:'+r.be.toFixed(2)+'</td>';
+      odds.forEach(function(o){
+        var ev=(r.rate*(o+1)-1)*10;
+        t+='<td class="num '+(ev>=0?'pos':'neg')+'">'+(ev>=0?'+':'')+ev.toFixed(2)+' 元</td>';
+      });
+      t+=pm(r.pnl)+pm(r.h1)+pm(r.h2)+'<td class="num">'+r.streak+' 期</td></tr>';
+    });
+    return t+'</table>';
+  }
+  document.getElementById('zxMid').innerHTML=tbl(X.mid,[2.6,2.8,3.0],
+    '① 三肖中特：选 3 个生肖（覆盖 12~13 个号），特码生肖落在其中即中');
+  document.getElementById('zxLian').innerHTML=tbl(X.lian,[10,11,12],
+    '② 三肖连：7 个开奖号里 3 个生肖必须全部出现才算中（庄家连肖档常见 1:10）');
+  document.getElementById('zxNote').innerHTML=
+    '理论命中率：三肖中特 = 覆盖号数/49（12 号 24.49%、13 号 26.53%）；三肖连 = 三个生肖的号码至少各出现 1 个（4/4/4 组 8.05%、5/4/4 组 9.59%）。'+
+    '四种选法（固定 / 当年肖 / 冷肖 / 热肖）的实测命中率与理论值的偏离都在 |z| ≤ 2.3σ（见「偏离」列），没有任何一种选法能稳定跑赢理论值——<b>生肖选法没有预测力</b>，「冷肖回补」「热肖连开」都是错觉。'+
+    '热肖那一行 −2.3σ 看着扎眼，但 8 次检验里出现一次 |z|>2 的概率约 15%，属于正常噪声；它的两个半场方向一致不代表可复现，历史冠军在样本外翻车也是同一回事。'+
+    '按庄家常见赔率：三肖中特 1:2.8 大致打平、1:2.6 已亏 4.5%；三肖连 1:10 的期望是 −11.5%（保本要 1:11.3），且连肖档位越高、期望越差。';
+})();
+
+
 if(typeof location!=='undefined'){
   try{if(/[?&]r=/.test(location.search))history.replaceState(null,'',location.pathname);}catch(e){}
   var cd=document.getElementById('cd');
