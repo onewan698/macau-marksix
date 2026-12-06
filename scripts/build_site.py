@@ -61,13 +61,18 @@ if real and real.get("mode") == "watch":
         _watchlog.append({"d": str(_d0), "e": draws[_i]["expect"], "s": draws[_i]["special"],
                           "hit": _hit0, "bet": str(_d0) in _bet_dates})
 
-# ---- B 组方案: 20号(策略10+随机10), 4档 200/300/500/900, 中了或连亏4期回200 ----
-B_LAD = [200, 300, 500, 900]
+# ---- B 组方案: 20号(策略10+随机10)，连黑3期后第4期进场 400→700→1220→2120→3690，中一次回观察 ----
+B_LAD = [400, 700, 1220, 2120, 3690]
+B_ENTRY = 3          # 连黑 3 期后进场
+B_ENTRY_NUM = 4      # 进场是第 4 期
+
+
 def _b_picks(hist, date_):
     base = sorted(int(x) for x in _STRAT_B(hist, date_))
     rng = random.Random(int(hashlib.md5(str(date_).encode()).hexdigest()[:12], 16))
     extra = rng.sample([x for x in range(1, 50) if x not in base], 20 - len(base))
     return sorted(base + extra)
+
 
 _stratB_raw = None
 _b_stat = None
@@ -79,62 +84,83 @@ try:
     _last_d = datetime.strptime(draws[-1]["openTime"][:10], "%Y-%m-%d").date()
     _nd = _last_d + timedelta(days=1)
     _b_picks_next = _b_picks([d for d in draws if d["openTime"][:10] < str(_nd)], _nd)
-    # 回测: 固定4档, 中了重置, 连亏4期也重置
+
+    # 回测：观察期不买；连黑 3 期后第 4 期 400 元进场，逐期递进，中一次即回观察，第 8 期仍未中则止损
     _bank = 0.0
-    _lvl = 0
-    _hits = _runs = 0
+    _watch = 0            # 观察期连黑期数
+    _lvl = None           # None = 观察中；0..4 = 第 4..8 期
+    _closs = 0            # 本轮已亏
+    _hits = _bets = _entries = _stops = 0
     _streak = _mx = 0
     _peak = _dd = 0.0
     _eq = []
+    _log = []
     for _i in range(30, len(draws)):
         _d = datetime.strptime(draws[_i]["openTime"][:10], "%Y-%m-%d").date()
         _pk = set(_b_picks(draws[:_i], _d))
-        _s = B_LAD[_lvl]
         _hit = draws[_i]["special"] in _pk
-        _bank += round(_s * 1.35) if _hit else -_s
-        _eq.append(_bank)
-        if _hit:
-            _hits += 1
-            _streak = 0
+        if _lvl is None and _watch >= B_ENTRY:
             _lvl = 0
+            _closs = 0
+            _entries += 1
+        if _lvl is None:
+            _s = 0
+            _pnl = 0
+            _lv_disp = None
+            _watch = 0 if _hit else _watch + 1
+        else:
+            _lv_disp = _lvl + B_ENTRY_NUM
+            _s = B_LAD[_lvl]
+            _bets += 1
+            if _hit:
+                _pnl = round(_s * 1.35)
+                _bank += _pnl
+                _hits += 1
+                _lvl = None
+                _watch = 0
+                _closs = 0
+            else:
+                _pnl = -_s
+                _bank -= _s
+                _closs += _s
+                _lvl += 1
+                if _lvl >= len(B_LAD):
+                    _stops += 1
+                    _lvl = None
+                    _watch = 0
+                    _closs = 0
+        if _hit:
+            _streak = 0
         else:
             _streak += 1
             _mx = max(_mx, _streak)
-            _lvl += 1
-            if _lvl >= 4:
-                _runs += 1
-                _lvl = 0
+        _eq.append(_bank)
+        _log.append({"d": str(_d), "e": draws[_i]["expect"], "s": draws[_i]["special"],
+                     "hit": _hit, "level": _lv_disp, "stake": _s, "pnl": _pnl})
     for _v in _eq:
         _peak = max(_peak, _v)
         _dd = max(_dd, _peak - _v)
     _n_days = len(_eq)
-    _b_stat = {"days": _n_days, "hits": _hits, "rate": round(_hits / _n_days * 100, 1),
+    _b_stat = {"days": _n_days, "bets": _bets, "entries": _entries, "hits": _hits,
+               "rate": round(_hits / _bets * 100, 1) if _bets else 0,
                "profit": round(_bank), "annual": round(_bank / _n_days * 365),
-               "max_streak": _mx, "drawdown": round(_dd), "reset_runs": _runs}
+               "max_streak": _mx, "drawdown": round(_dd), "stops": _stops}
 
-    # 当前状态 + 最近 10 期日志
-    _log = []
-    _lvl2 = 0
-    _closs = 0          # 本轮已亏
-    for _i in range(max(30, len(draws) - 10), len(draws)):
-        _d = datetime.strptime(draws[_i]["openTime"][:10], "%Y-%m-%d").date()
-        _pk = set(_b_picks(draws[:_i], _d))
-        _s = B_LAD[_lvl2]
-        _hit = draws[_i]["special"] in _pk
-        _pnl = round(_s * 1.35) if _hit else -_s
-        _log.append({"d": str(_d), "e": draws[_i]["expect"], "s": draws[_i]["special"],
-                     "hit": _hit, "level": _lvl2 + 1, "stake": _s, "pnl": _pnl})
-        if _hit:
-            _lvl2, _closs = 0, 0
+    # 当前状态
+    if _lvl is None:
+        if _watch >= B_ENTRY:
+            _next_txt = "下一期进场：第 %d 期 %d 元" % (B_ENTRY_NUM, B_LAD[0])
         else:
-            _closs += _s
-            _lvl2 += 1
-            if _lvl2 >= 4:
-                _lvl2, _closs = 0, 0
-    _b_status = {"level": _lvl2 + 1, "stake": B_LAD[_lvl2],
-                 "misses_in_cycle": _lvl2, "cycle_loss": _closs,
-                 "next_action": ("连亏 4 期后已回到 200" if _lvl2 == 0 else
-                                 "下一期第 %d 档 %d 元" % (_lvl2 + 1, B_LAD[_lvl2]))}
+            _next_txt = "观察中，还差 %d 期进场（第 %d 期 %d 元）" % (B_ENTRY - _watch, B_ENTRY_NUM, B_LAD[0])
+        _b_status = {"mode": "watch", "misses": _watch, "need": B_ENTRY,
+                     "level": None, "stake": 0, "cycle_loss": 0, "next_action": _next_txt}
+    else:
+        _next_txt = ("下一期第 %d 期 %d 元" % (_lvl + B_ENTRY_NUM + 1, B_LAD[_lvl + 1])
+                     if _lvl + 1 < len(B_LAD) else "第 %d 期仍未中即止损回观察" % (B_ENTRY_NUM + len(B_LAD) - 1))
+        _b_status = {"mode": "bet", "misses": 0, "need": B_ENTRY,
+                     "level": _lvl + B_ENTRY_NUM, "stake": B_LAD[_lvl],
+                     "cycle_loss": _closs, "next_action": _next_txt}
+    _log = _log[-10:]
 except Exception as _e:
     _b_status, _log = None, []
 
@@ -466,7 +492,7 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="card" style="margin-top:14px">
     <h2>B 组方案：20 个号（策略10 + 随机10）</h2>
-    <div class="legend" style="margin-bottom:10px">每期 20 个号 × 10 元 = 200 元起压；中了回 200，连 4 期未中也回 200（该轮亏 1,900）。</div>
+    <div class="legend" style="margin-bottom:10px">连黑 3 期后第 4 期进场：400 → 700 → 1220 → 2120 → 3690 元，中一次净赚约 540 元即回观察；第 8 期仍未中则止损（本轮亏 8,130 元）。</div>
     <div id="planB"></div>
   </div>
 
@@ -810,24 +836,31 @@ document.addEventListener('keydown',function(e){
   var s='<div class="muted">本期参考 20 号：</div><div class="chips" style="margin-top:6px">'+
     p.picks.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
   if(p.status){
-    s+='<div class="muted" style="margin-top:10px">当前状态：第 <b style="color:#d9a441">'+p.status.level+'</b> 档（注额 <b style="color:#d9a441">'+p.status.stake+
-       ' 元</b>）｜本轮连黑 '+p.status.misses_in_cycle+' 期 ｜ 本轮已亏 '+p.status.cycle_loss+' 元</div>';
+    var st=p.status;
+    if(st.mode==='bet'){
+      s+='<div class="muted" style="margin-top:10px">当前状态：<b style="color:#d9a441">下注中 · 第 '+st.level+' 期（注额 '+st.stake+' 元）</b>｜本轮已亏 '+st.cycle_loss+' 元</div>';
+    }else{
+      s+='<div class="muted" style="margin-top:10px">当前状态：<b style="color:#9aa3b2">观察中</b>｜连黑 '+st.misses+'/'+st.need+' 期</div>';
+    }
+    if(st.next_action){s+='<div class="legend">'+st.next_action+'</div>';}
   }
   var cum=0;
-  s+='<table style="margin-top:10px"><tr><th>档位</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
+  s+='<table style="margin-top:10px"><tr><th>期数</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
   p.lad.forEach(function(st,i){
     var gain=Math.round(st*1.35), net=gain-cum;
-    s+='<tr><td class="num">'+(i+1)+'</td><td class="num">'+st+'</td><td class="num">'+cum+'</td><td class="num">'+gain+'</td><td class="num '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+net+'</td></tr>';
+    s+='<tr><td class="num">第 '+(i+4)+' 期</td><td class="num">'+st+'</td><td class="num">'+cum+'</td><td class="num">'+gain+'</td><td class="num '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+net+'</td></tr>';
     cum+=st;
   });
   s+='</table>';
   if(p.stat){
-    s+='<div class="legend">回测 '+p.stat.days+' 天：命中率 '+p.stat.rate+'% ｜ 盈亏 '+(p.stat.profit>=0?'+':'')+p.stat.profit+' 元（年 '+p.stat.annual+'）｜ 最长连黑 '+p.stat.max_streak+' 期 ｜ 最大回撤 '+p.stat.drawdown+'</div>';
+    s+='<div class="legend">回测 '+p.stat.days+' 天：进场 '+p.stat.entries+' 次 ｜ 下注 '+p.stat.bets+' 期 ｜ 命中 '+p.stat.hits+' 次（命中率 '+p.stat.rate+'%）｜ 盈亏 '+(p.stat.profit>=0?'+':'')+p.stat.profit+' 元（年 '+(p.stat.annual>=0?'+':'')+p.stat.annual+'）｜ 最长连黑 '+p.stat.max_streak+' 期 ｜ 最大回撤 '+p.stat.drawdown+' ｜ 止损 '+p.stat.stops+' 次</div>';
   }
   if(p.log&&p.log.length){
     s+='<div class="legend" style="margin-top:12px">B 组逐期记录（最近 '+p.log.length+' 期）</div><table><tr><th>日期</th><th>期号</th><th>特码</th><th>档位</th><th>注额</th><th>结果</th></tr>';
     p.log.slice().reverse().forEach(function(r){
-      s+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td class="num">'+r.level+'</td><td class="num">'+r.stake+'</td><td>'+(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">未中 '+r.pnl+'</span>')+'</td></tr>';
+      var lv=r.level?('第 '+r.level+' 期'):'观察';
+      var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">未中 '+r.pnl+'</span>'):(r.hit?'<span class="muted">观察·策略会中</span>':'<span class="muted">观察·未中</span>');
+      s+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+'</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
     });
     s+='</table>';
   }
