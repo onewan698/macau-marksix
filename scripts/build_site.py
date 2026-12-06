@@ -268,6 +268,57 @@ def _zbt(mid_odds=2.8, lian_odds=10.0):
 _zmid, _zlian = _zbt()
 zx = {"n": n, "mid": _zmid, "lian": _zlian, "mid_odds": 2.8, "lian_odds": 10.0}
 
+# ---- 三肖下期参考（四种口径并列，纯统计娱乐）----
+_CNY = [("2024-02-10", "龙"), ("2025-01-29", "蛇"), ("2026-02-17", "马"),
+        ("2027-02-06", "羊"), ("2028-01-26", "猴"), ("2029-02-13", "鸡")]
+
+
+def _yz_for(ds):
+    _z = _CNY[0][1]
+    for _d0, _z0 in _CNY:
+        if ds >= _d0:
+            _z = _z0
+    return _z
+
+
+_last_ds = draws[-1]["openTime"][:10]
+_today_s = datetime.now().strftime("%Y-%m-%d")
+if _last_ds < _today_s:
+    _next_date = _today_s
+    _gap_days = (datetime.strptime(_today_s, "%Y-%m-%d")
+                 - datetime.strptime(_last_ds, "%Y-%m-%d")).days
+else:
+    _next_date = (datetime.strptime(_last_ds, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+    _gap_days = 1
+_yz_next = _yz_for(_next_date)
+_yi_next = ZIDX[_yz_next]
+_c60 = {}
+for _d in draws[-60:]:
+    _c60[_d["special_zodiac"]] = _c60.get(_d["special_zodiac"], 0) + 1
+_cold60 = sorted(ORD, key=lambda z: (_c60.get(z, 0), ZIDX[z]))[:3]
+_hot60 = sorted(ORD, key=lambda z: (-_c60.get(z, 0), ZIDX[z]))[:3]
+
+
+def _nums_for(trio, yi):
+    return [x for x in range(1, 50) if ORD[(yi - (x - 1)) % 12] in trio]
+
+
+_next_trios = [
+    ("当年肖三连", [ORD[_yi_next], ORD[(_yi_next - 1) % 12], ORD[(_yi_next - 2) % 12]]),
+    ("固定 鼠/牛/虎", ["鼠", "牛", "虎"]),
+    ("冷肖（近 60 期最少）", _cold60),
+    ("热肖（近 60 期最多）", _hot60),
+]
+zx["next"] = {
+    "expect": str(int(draws[-1]["expect"]) + _gap_days),
+    "date": _next_date,
+    "year_zodiac": _yz_next,
+    "rows": [{"name": _nm, "zodiacs": list(_t),
+              "nums": _nums_for(_t, _yi_next),
+              "rate": round(len(_nums_for(_t, _yi_next)) / 49 * 100, 2)}
+             for _nm, _t in _next_trios],
+}
+
 
 dates = [d["openTime"][:10] for d in draws]
 gaps = []
@@ -433,6 +484,7 @@ HTML = r"""<!DOCTYPE html>
     </div>
     <div id="zxMid"></div>
     <div id="zxLian" style="margin-top:18px"></div>
+    <div id="zxNext" style="margin-top:18px"></div>
     <div class="legend" id="zxNote" style="margin-top:12px"></div>
   </div>
 
@@ -816,6 +868,18 @@ document.addEventListener('keydown',function(e){
     '① 三肖中特：选 3 个生肖（覆盖 12~13 个号），特码生肖落在其中即中');
   document.getElementById('zxLian').innerHTML=tbl(X.lian,[10,11,12],
     '② 三肖连：7 个开奖号里 3 个生肖必须全部出现才算中（庄家连肖档常见 1:10）');
+  var NX=X.next;
+  if(NX){
+    var s='<div class="legend" style="margin-bottom:6px">③ 下期参考：第 '+NX.expect+' 期（'+NX.date+' · '+NX.year_zodiac+'年）——四种口径并列，互相打架；每期特码概率不变，<b>没有预测力，仅作统计演示</b></div>';
+    s+='<table><tr><th>口径</th><th>三肖</th><th>覆盖号码</th><th>覆盖数</th><th>特码命中率</th></tr>';
+    NX.rows.forEach(function(r){
+      s+='<tr><td>'+r.name+'</td><td>'+r.zodiacs.join(' / ')+'</td>'+
+         '<td>'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</td>'+
+         '<td class="num">'+r.nums.length+' 个</td><td class="num">'+r.rate.toFixed(2)+'%</td></tr>';
+    });
+    s+='</table>';
+    document.getElementById('zxNext').innerHTML=s;
+  }
   document.getElementById('zxNote').innerHTML=
     '理论命中率：三肖中特 = 覆盖号数/49（12 号 24.49%、13 号 26.53%）；三肖连 = 三个生肖的号码至少各出现 1 个（4/4/4 组 8.05%、5/4/4 组 9.59%）。'+
     '四种选法（固定 / 当年肖 / 冷肖 / 热肖）的实测命中率与理论值的偏离都在 |z| ≤ 2.3σ（见「偏离」列），没有任何一种选法能稳定跑赢理论值——<b>生肖选法没有预测力</b>，「冷肖回补」「热肖连开」都是错觉。'+
