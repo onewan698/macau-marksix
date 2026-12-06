@@ -20,7 +20,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_draws import gammq  # noqa: E402
-from ladder_plan import LADDER, win_profit  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 draws = json.loads((ROOT / "data/draws_raw.json").read_text(encoding="utf-8"))
@@ -466,12 +465,6 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>正式方案：真倍投阶梯（每中一次至少 +30 元）</h2>
-    <div class="legend" style="margin-bottom:10px">每期 10 个特码号，押 1 赔 47；中一次即回第 1 期（20 元）重新计数；连续未中则沿表递进。</div>
-    __LADDERTBL__
-  </div>
-
-  <div class="card" style="margin-top:14px">
     <h2>B 组方案：20 个号（策略10 + 随机10）</h2>
     <div class="legend" style="margin-bottom:10px">每期 20 个号 × 10 元 = 200 元起压；中了回 200，连 4 期未中也回 200（该轮亏 1,900）。</div>
     <div id="planB"></div>
@@ -913,25 +906,11 @@ console.log('%c会员数据经 XOR 流加密 + 卡密哈希校验：数据防搬
 """
 
 kH = ''.join('%02x' % (b ^ 42) for b in KEY.encode())
-_rows, _L = [], 0
-for _k, _s in enumerate(LADDER, 1):
-    _g = win_profit(_s)
-    _rows.append((_k, _s, _L, _g, _g - _L))
-    _L += _s
-_ladder_tbl = ('<table><tr><th>期</th><th>注额</th><th>此前累计亏</th>'
-               '<th>中则净赚</th><th>中后净利</th></tr>')
-for _k, _s, _L0, _g, _net in _rows:
-    _p = '1-3' if _k == 1 else ('' if _k in (2, 3) else str(_k))
-    _ladder_tbl += ('<tr><td class="num">%s</td><td class="num">%d</td><td class="num">%d</td>'
-                    '<td class="num">%d</td><td class="num %s">%+d</td></tr>' %
-                    (_p, _s, _L0, _g, 'pos' if _net >= 0 else 'neg', _net))
-_ladder_tbl += '</table>'
 html = (HTML
         .replace("__GUEST__", json.dumps(guest, ensure_ascii=True))
         .replace("__NDRAW__", str(n))
         .replace("__BUILD__", datetime.now().strftime("%Y-%m-%d %H:%M"))
         .replace("__NCODES__", str(len(codes)))
-        .replace("__LADDERTBL__", _ladder_tbl)
         .replace("__ENC__", ENC)
         .replace("__KHA__", HASHES[0][:32])
         .replace("__KHB__", HASHES[0][32:])
