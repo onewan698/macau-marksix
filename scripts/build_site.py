@@ -119,13 +119,14 @@ def _sim_plan(lad, mult, entry10, entry20, start=30):
                     lvl = None
         s10 = 0 if h10 else s10 + 1
         s20 = 0 if h20 else s20 + 1
+        _fire = (lv_disp is None and s10 >= entry10 and s20 >= entry20)
         p10, p20 = s10, s20
         mx = max(mx, s10)
         eq.append(bank)
         peak = max(peak, bank)
         dd = max(dd, peak - bank)
         log.append({"d": str(d), "e": draws[i]["expect"], "s": sp,
-                    "hit": h10, "level": lv_disp, "stake": s, "pnl": pnl})
+                    "hit": h10, "level": lv_disp, "stake": s, "pnl": pnl, "fire": _fire})
     n_days = len(eq)
     stat = {"days": n_days, "bets": bets, "entries": entries, "hits": hits,
             "rate": round(hits / bets * 100, 1) if bets else 0,
@@ -866,7 +867,9 @@ function renderPlan(elId,p,label){
     s+='<div class="legend" style="margin-top:12px">'+label+'逐期记录（最近 '+p.log.length+' 期）</div><table><tr><th>日期</th><th>期号</th><th>特码</th><th>档位</th><th>注额</th><th>结果</th></tr>';
     p.log.slice().reverse().forEach(function(r){
       var lv=r.level?('第 '+r.level+' 期'):'观察';
-      var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">未中 '+r.pnl+'</span>'):(r.hit?'<span class="muted">观察·策略会中</span>':'<span class="muted">观察·未中</span>');
+      var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">未中 '+r.pnl+'</span>')
+        :(r.fire?'<span style="color:#d9a441">观察·已满足进场条件 → 下期第 4 期 140 元</span>'
+                :(r.hit?'<span class="muted">观察·策略会中</span>':'<span class="muted">观察·未中</span>'));
       s+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+'</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
     });
     s+='</table>';
