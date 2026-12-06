@@ -486,15 +486,15 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>B 组方案：20 个号（策略10 + 随机10）</h2>
-    <div class="legend" style="margin-bottom:10px">连黑 3 期后第 4 期进场：400 → 700 → 1220 → 2120 → 3690 元，中一次净赚约 540 元即回观察；第 8 期仍未中则止损（本轮亏 8,130 元）。</div>
-    <div id="planB"></div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
     <h2>10 号方案：连黑 5 期后进场（每中一次净赚约 500 元）</h2>
     <div class="legend" style="margin-bottom:10px">只买「日干五行相生」的 10 个号，押 1 赔 47（中奖净赚 3.7×注额）；观察连黑 5 期后，第 6 期 140 元进场 → 180 → 230 → 290 → 370，中一次回观察；第 10 期仍未中即止损（本轮亏 1,210 元）。</div>
     <div id="plan10"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>B 组方案：20 个号（策略10 + 随机10）</h2>
+    <div class="legend" style="margin-bottom:10px">连黑 3 期后第 4 期进场：400 → 700 → 1220 → 2120 → 3690 元，中一次净赚约 540 元即回观察；第 8 期仍未中则止损（本轮亏 8,130 元）。</div>
+    <div id="planB"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
