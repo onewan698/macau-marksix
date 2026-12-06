@@ -869,7 +869,7 @@ function renderPlan(elId,p,label){
       var lv=r.level?('第 '+r.level+' 期'):'观察';
       var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">未中 '+r.pnl+'</span>')
         :(r.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>'
-                :(r.hit?'<span class="muted">观察·策略会中</span>':'<span class="muted">观察·未中</span>'));
+                :'<span class="muted">未中</span>');
       s+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+'</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
     });
     s+='</table>';
