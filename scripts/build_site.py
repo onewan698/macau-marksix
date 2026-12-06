@@ -136,7 +136,7 @@ def _sim_plan(lad, mult, entry10, entry20, start=30):
         need10 = max(0, entry10 - s10)
         need20 = max(0, entry20 - s20)
         if need10 == 0 and need20 == 0:
-            nxt = "条件已满足：下一期进场（第 %d 期 %d 元）" % (entry10 + 1, lad[0])
+            nxt = "可以买：下一期第 %d 期 %d 元" % (entry10 + 1, lad[0])
         else:
             parts = []
             if need10:
@@ -868,7 +868,7 @@ function renderPlan(elId,p,label){
     p.log.slice().reverse().forEach(function(r){
       var lv=r.level?('第 '+r.level+' 期'):'观察';
       var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">未中 '+r.pnl+'</span>')
-        :(r.fire?'<span style="color:#d9a441">观察·已满足进场条件 → 下期第 4 期 140 元</span>'
+        :(r.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>'
                 :(r.hit?'<span class="muted">观察·策略会中</span>':'<span class="muted">观察·未中</span>'));
       s+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+'</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
     });
