@@ -153,7 +153,7 @@ def _sim_plan(lad, mult, entry10, entry20, start=30):
         status = {"mode": "bet", "misses": s10, "need": entry10,
                   "misses20": s20, "need20": entry20, "level": lvl + entry10 + 1,
                   "stake": lad[lvl], "cycle_loss": sum(lad[:lvl]), "next_action": nxt}
-    return stat, status, log[-10:]
+    return stat, status, log[-20:]
 
 
 _t_stat = _t_status = None
@@ -490,11 +490,11 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>我方实票战绩 <span class="muted" id="realStrat" style="font-weight:400"></span></h2>
-    <div class="muted" id="watchLine" style="display:none;margin-bottom:10px"></div>
-    <div class="kpi" id="realKpi"></div>
-    <div id="realTable" style="margin-top:12px"></div>
-    <div class="legend" id="realNote"></div>
+    <h2>实票跟踪 · 10 号方案 <span class="muted" style="font-weight:400">连黑 3 期 + 20 连黑 1 期进场 · 第 4~8 期 140→370</span></h2>
+    <div class="muted" id="planStatus" style="margin-bottom:10px"></div>
+    <div class="kpi" id="planKpi"></div>
+    <div id="planLedger" style="margin-top:12px"></div>
+    <div class="legend" id="planNote"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -636,36 +636,39 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   G.gaps.map(function(g){return g.from+' → '+g.to+'（缺 '+g.days+' 天）';}).join('；')+
   '。<b class="neg">天天开奖的彩种连续近两个月停开，是"非官方"最直观的注脚。</b>';
 
-if(G.real){
-  document.getElementById('realStrat').textContent='· 方案：'+(G.real.plan||'')+' / 选号：'+G.real.strategy;
-  document.getElementById('realKpi').style.display='none';
-  var w=G.real.watch,wl=document.getElementById('watchLine');
-  if(w&&wl){wl.style.display='block';wl.innerHTML='观察模式 · 连黑 <b style="color:#d9a441">'+w.streak+' 期</b> '+(w.signal?'🚨 已达 '+w.entry_after+' 期，下一期可进场':'（差 '+(w.entry_after-w.streak)+' 期触发进场）');}
-  var realBox=document.getElementById('realTable');
-  if(G.real.bets&&G.real.bets.length){
-    var rl='<table><tr><th>开奖日</th><th>状态</th><th>档位</th><th>注额</th><th>投注号码</th><th>特码</th><th>盈亏</th></tr>';
-    G.real.bets.slice().reverse().forEach(function(b){
-      var st=b.state==='pending'?'<span style="color:#d9a441">待开奖</span>':(b.win?'<span class="pos">中奖 +'+(b.profit>0?b.profit:0)+'</span>':'<span class="neg">未中 -'+(b.stake||b.cost||20)+'</span>');
-      rl+='<tr><td class="num">'+b.date+'</td><td>'+st+'</td><td class="num">'+(b.level||1)+'</td><td class="num">'+(b.stake||b.cost||20)+'</td><td>'+
-          b.picks.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+
-          '</td><td class="num">'+(b.special!=null?pad2(b.special):'—')+'</td>'+
-          '<td class="num '+(b.profit==null?'':(b.profit>=0?'pos':'neg'))+'">'+(b.profit==null?'—':(b.profit>=0?'+':'')+b.profit)+'</td></tr>';
-    });
-    realBox.innerHTML=rl+'</table>';
+// ---- 实票跟踪（10 号方案）----
+(function(){
+  var p=G.plan10; if(!p)return;
+  var st=p.status, s=p.stat;
+  var stLine=document.getElementById('planStatus');
+  if(st.mode==='bet'){
+    stLine.innerHTML='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期（注额 '+st.stake+' 元）</b>｜本轮已亏 '+st.cycle_loss+' 元';
+  }else if(st.misses>=st.need&&st.misses20>=st.need20){
+    stLine.innerHTML='<b style="color:#d9a441">可以买：下一期第 '+(p.entry+1)+' 期 '+p.lad[0]+' 元</b>';
   }else{
-    realBox.innerHTML='';
+    stLine.innerHTML='<b style="color:#9aa3b2">观察中</b>｜10 号连黑 '+st.misses+'/'+st.need+' 期 · 20 号连黑 '+st.misses20+'/'+st.need20+' 期';
   }
-  if(G.real.watchlog&&G.real.watchlog.length){
-    var wl='<div class="legend" style="margin-top:12px">连黑观察（策略命中情况）</div><table><tr><th>日期</th><th>期号</th><th>特码</th><th>策略</th></tr>';
-    G.real.watchlog.slice().reverse().forEach(function(r){
-      wl+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">未中</span>')+'</td></tr>';
-    });
-    realBox.innerHTML+=wl+'</table>';
-  }
-  document.getElementById('realNote').innerHTML=(G.real.mode==='watch'
-    ?'观察模式：等「日干五行相生」连黑 '+((G.real.watch&&G.real.watch.entry_after)||8)+' 期后，下一期进场（第 9 档 100 元起），第 12 档止损；中一次即回起点、继续观察。观察期间不产生票。'
-    :'阶梯实票：每期 10 个特码号，押 1 赔 47；注额按档位递增，中奖回 20 元重新计数。');
-}
+  var k=document.getElementById('planKpi'); k.innerHTML='';
+  function item(l,v,x){k.innerHTML+='<div>'+l+'<b>'+v+'</b><span class="muted">'+x+'</span></div>';}
+  var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
+  item('累计盈亏',(s.profit>=0?'+':'')+s.profit+' 元',s.days+' 天回测，年化 '+(s.annual>=0?'+':'')+s.annual);
+  item('下注命中率',s.rate+'%','命中 '+s.hits+' / 下注 '+s.bets+' 期（保本 21.28%）');
+  item('进场 / 止损',s.entries+' / '+s.stops,'止损一次亏 '+stopAmt+' 元');
+  item('最大回撤',s.drawdown+' 元','最长连黑 '+s.max_streak+' 期');
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>档位</th><th>注额</th><th>结果</th><th>单期盈亏</th></tr>';
+  p.log.slice().reverse().forEach(function(r){
+    var lv=r.level?('第 '+r.level+' 期'):'观察';
+    var res=r.level?(r.hit?'<span class="pos">命中</span>':'<span class="neg">未中</span>')
+      :(r.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>':'<span class="muted">未中</span>');
+    var pn=r.level?((r.pnl>=0?'+':'')+r.pnl):'—';
+    L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+
+       '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+
+       '</td><td class="num '+(r.level?(r.pnl>=0?'pos':'neg'):'')+'">'+pn+'</td></tr>';
+  });
+  document.getElementById('planLedger').innerHTML=L+'</table>';
+  document.getElementById('planNote').innerHTML='黑 3 期 + 20 连黑 1 期后，第 4 期 140 元买进 → 180 → 230 → 290 → 370；中一次即停、回观察；第 8 期仍未中止损（本轮亏 '+stopAmt+
+    ' 元），止损后下一期只要条件仍满足就立刻重新从 140 开始。';
+})();
 
 // ---- 庄家心理学 ----
 (function(){
@@ -862,17 +865,6 @@ function renderPlan(elId,p,label){
   s+='</table>';
   if(p.stat){
     s+='<div class="legend">回测 '+p.stat.days+' 天：进场 '+p.stat.entries+' 次 ｜ 下注 '+p.stat.bets+' 期 ｜ 命中 '+p.stat.hits+' 次（命中率 '+p.stat.rate+'%）｜ 盈亏 '+(p.stat.profit>=0?'+':'')+p.stat.profit+' 元（年 '+(p.stat.annual>=0?'+':'')+p.stat.annual+'）｜ 最长连黑 '+p.stat.max_streak+' 期 ｜ 最大回撤 '+p.stat.drawdown+' ｜ 止损 '+p.stat.stops+' 次</div>';
-  }
-  if(p.log&&p.log.length){
-    s+='<div class="legend" style="margin-top:12px">'+label+'逐期记录（最近 '+p.log.length+' 期）</div><table><tr><th>日期</th><th>期号</th><th>特码</th><th>档位</th><th>注额</th><th>结果</th></tr>';
-    p.log.slice().reverse().forEach(function(r){
-      var lv=r.level?('第 '+r.level+' 期'):'观察';
-      var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">未中 '+r.pnl+'</span>')
-        :(r.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>'
-                :'<span class="muted">未中</span>');
-      s+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+'</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
-    });
-    s+='</table>';
   }
   el.innerHTML=s;
 }
