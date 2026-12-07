@@ -490,9 +490,10 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>实票跟踪 · 10 号方案 <span class="muted" style="font-weight:400">连黑 3 期 + 20 连黑 1 期进场 · 第 4~8 期 140→370</span></h2>
-    <div class="muted" id="planStatus" style="margin-bottom:10px"></div>
-    <div class="kpi" id="planKpi"></div>
+    <h2>实票跟踪 · 10 号方案 <span class="muted" style="font-weight:400">什么时候买、买多少、什么时候停</span></h2>
+    <div id="planNow" style="margin:10px 0 16px;padding:14px 16px;border:1px solid #3a3f4b;border-radius:10px;background:#1b1f27"></div>
+    <div id="planGuide"></div>
+    <div class="kpi" id="planKpi" style="margin-top:16px"></div>
     <div id="planLedger" style="margin-top:12px"></div>
     <div class="legend" id="planNote"></div>
   </div>
@@ -636,38 +637,58 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   G.gaps.map(function(g){return g.from+' → '+g.to+'（缺 '+g.days+' 天）';}).join('；')+
   '。<b class="neg">天天开奖的彩种连续近两个月停开，是"非官方"最直观的注脚。</b>';
 
-// ---- 实票跟踪（10 号方案）----
+// ---- 实票跟踪（10 号方案）：现在该不该买 ----
 (function(){
   var p=G.plan10; if(!p)return;
   var st=p.status, s=p.stat;
-  var stLine=document.getElementById('planStatus');
+  var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
+  var now=document.getElementById('planNow');
   if(st.mode==='bet'){
-    stLine.innerHTML='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期（注额 '+st.stake+' 元）</b>｜本轮已亏 '+st.cycle_loss+' 元';
+    now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
+      '<div style="font-size:22px;font-weight:600;color:#d9a441">已经买了 第 '+st.level+' 期 '+st.stake+' 元</div>'+
+      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">等今晚开奖：中了就停；没中按下面表格买下一期（本轮已亏 '+st.cycle_loss+' 元）</div>';
   }else if(st.misses>=st.need&&st.misses20>=st.need20){
-    stLine.innerHTML='<b style="color:#d9a441">可以买：下一期第 '+(p.entry+1)+' 期 '+p.lad[0]+' 元</b>';
+    now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
+      '<div style="font-size:24px;font-weight:700;color:#d9a441">▶ 买入 '+p.lad[0]+' 元（第 4 期）</div>'+
+      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">条件已经满足：10 个号连续 3 期没中，且上一期 20 个号也没中</div>';
   }else{
-    stLine.innerHTML='<b style="color:#9aa3b2">观察中</b>｜10 号连黑 '+st.misses+'/'+st.need+' 期 · 20 号连黑 '+st.misses20+'/'+st.need20+' 期';
+    var need10=st.need-st.misses, need20=st.need20-st.misses20;
+    now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
+      '<div style="font-size:24px;font-weight:600;color:#9aa3b2">不用买，继续等</div>'+
+      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">还差 '+(need10>0?('连黑 '+need10+' 期'):'')+
+      (need20>0?((need10>0?'、':'')+'上一期 20 个号没中'):'')+'；满足后下一期买 '+p.lad[0]+' 元</div>';
   }
+  var guide=[
+    ['还没连续 3 期没中','不用买，继续等'],
+    ['连续 3 期没中，且上一期 20 个号也没中','买入 '+p.lad[0]+' 元（第 4 期）'],
+    ['第 4 期 '+p.lad[0]+' 没中','下一期买入 '+p.lad[1]+' 元（第 5 期）'],
+    ['第 5 期 '+p.lad[1]+' 没中','下一期买入 '+p.lad[2]+' 元（第 6 期）'],
+    ['第 6 期 '+p.lad[2]+' 没中','下一期买入 '+p.lad[3]+' 元（第 7 期）'],
+    ['第 7 期 '+p.lad[3]+' 没中','下一期买入 '+p.lad[4]+' 元（第 8 期）'],
+    ['任意一期中了','立刻停，回到"继续等"'],
+    ['第 8 期 '+p.lad[4]+' 也没中','停手（本轮亏 '+stopAmt+' 元）；下一期若条件仍满足，重新从 '+p.lad[0]+' 开始']
+  ];
+  var g='<div class="legend" style="margin-bottom:6px">一图看懂：什么时候买、买多少、什么时候停</div><table><tr><th>现在的情况</th><th>你要做什么</th></tr>';
+  guide.forEach(function(r){g+='<tr><td>'+r[0]+'</td><td><b>'+r[1]+'</b></td></tr>';});
+  document.getElementById('planGuide').innerHTML=g+'</table>';
   var k=document.getElementById('planKpi'); k.innerHTML='';
   function item(l,v,x){k.innerHTML+='<div>'+l+'<b>'+v+'</b><span class="muted">'+x+'</span></div>';}
-  var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
   item('累计盈亏',(s.profit>=0?'+':'')+s.profit+' 元',s.days+' 天回测，年化 '+(s.annual>=0?'+':'')+s.annual);
   item('下注命中率',s.rate+'%','命中 '+s.hits+' / 下注 '+s.bets+' 期（保本 21.28%）');
   item('进场 / 止损',s.entries+' / '+s.stops,'止损一次亏 '+stopAmt+' 元');
   item('最大回撤',s.drawdown+' 元','最长连黑 '+s.max_streak+' 期');
-  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>档位</th><th>注额</th><th>结果</th><th>单期盈亏</th></tr>';
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
   p.log.slice().reverse().forEach(function(r){
     var lv=r.level?('第 '+r.level+' 期'):'观察';
-    var res=r.level?(r.hit?'<span class="pos">命中</span>':'<span class="neg">未中</span>')
-      :(r.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>':'<span class="muted">未中</span>');
-    var pn=r.level?((r.pnl>=0?'+':'')+r.pnl):'—';
+    var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
+      :(r.fire?'<span style="color:#d9a441;font-weight:600">让买入 '+p.lad[0]+' 元</span>':'<span class="muted">不买</span>');
     L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+
-       '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+
-       '</td><td class="num '+(r.level?(r.pnl>=0?'pos':'neg'):'')+'">'+pn+'</td></tr>';
+       '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
   });
   document.getElementById('planLedger').innerHTML=L+'</table>';
-  document.getElementById('planNote').innerHTML='黑 3 期 + 20 连黑 1 期后，第 4 期 140 元买进 → 180 → 230 → 290 → 370；中一次即停、回观察；第 8 期仍未中止损（本轮亏 '+stopAmt+
-    ' 元），止损后下一期只要条件仍满足就立刻重新从 140 开始。';
+  document.getElementById('planNote').innerHTML='买什么号：每晚看上面「10 号方案」卡片里的 10 个参考号（每号押注额÷10）。'+
+    '连黑 3 期 + 上一期 20 个号没中 → 第 4 期 '+p.lad[0]+' 元买进，没中就按 '+p.lad.join(' → ')+
+    ' 递增；中一次即停；第 8 期仍未中止损（亏 '+stopAmt+' 元），止损后条件若仍满足，下一期立刻重新从 '+p.lad[0]+' 开始。';
 })();
 
 // ---- 庄家心理学 ----
