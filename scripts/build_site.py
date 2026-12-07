@@ -678,7 +678,7 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   p.log.slice().reverse().forEach(function(r){
     var lv=r.level?('第 '+r.level+' 期'):'观察';
     var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
-      :'<span class="muted">不买</span>');
+      :'<span class="muted">不买</span>';
     L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+
        '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
   });
