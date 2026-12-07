@@ -870,18 +870,6 @@ function renderPlan(elId,p,label){
   var el=document.getElementById(elId); if(!el||!p)return;
   var s='<div class="muted">本期参考 '+p.picks.length+' 号：</div><div class="chips" style="margin-top:6px">'+
     p.picks.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
-  if(p.status){
-    var st=p.status;
-    if(st.mode==='bet'){
-      s+='<div class="muted" style="margin-top:10px">当前状态：<b style="color:#d9a441">下注中 · 第 '+st.level+' 期（注额 '+st.stake+' 元）</b>｜本轮已亏 '+st.cycle_loss+' 元</div>';
-    }else{
-      var _ps=[];
-      if(st.need>0){_ps.push('10 号连黑 '+st.misses+'/'+st.need+' 期');}
-      if(st.need20>0){_ps.push('20 号连黑 '+st.misses20+'/'+st.need20+' 期');}
-      s+='<div class="muted" style="margin-top:10px">当前状态：<b style="color:#9aa3b2">观察中</b>｜'+_ps.join(' · ')+'</div>';
-    }
-    if(st.next_action){s+='<div class="legend">'+st.next_action+'</div>';}
-  }
   var cum=0, first=p.first||(p.entry+1);
   s+='<table style="margin-top:10px"><tr><th>期数</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
   p.lad.forEach(function(st,i){
