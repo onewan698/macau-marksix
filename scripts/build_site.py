@@ -167,6 +167,17 @@ try:
     _hist_next = [d for d in draws if d["openTime"][:10] < str(_nd)]
     _t_picks_next = sorted(_picks10(_hist_next, _nd))
     _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20)
+    _last_ds = draws[-1]["openTime"][:10]
+    _today_s = datetime.now().strftime("%Y-%m-%d")
+    if _last_ds < _today_s:
+        _nd_date = _today_s
+        _nd_expect = str(int(draws[-1]["expect"])
+                         + (datetime.strptime(_today_s, "%Y-%m-%d")
+                            - datetime.strptime(_last_ds, "%Y-%m-%d")).days)
+    else:
+        _nd_date = (datetime.strptime(_last_ds, "%Y-%m-%d")
+                    + timedelta(days=1)).strftime("%Y-%m-%d")
+        _nd_expect = str(int(draws[-1]["expect"]) + 1)
 except Exception as _e:
     _t_stat = _t_status = None
 
@@ -390,7 +401,8 @@ guest = {
     "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
     "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred, "zx": zx,
     "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20,
-                "mult": 3.7, "stat": _t_stat, "status": _t_status, "log": _t_log}
+                "mult": 3.7, "stat": _t_stat, "status": _t_status, "log": _t_log,
+                "next_date": _nd_date, "next_expect": _nd_expect}
                if _t_picks_next else None),
     "real": ({"plan": real.get("plan"), "mode": real.get("mode", "ladder"),
               "strategy": real["strategy"],
@@ -643,14 +655,18 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   var st=p.status, s=p.stat;
   var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
   var now=document.getElementById('planNow');
+  var nxp='（第 '+p.next_expect+' 期 · '+p.next_date+' 开奖）';
   if(st.mode==='bet'){
+    var idx=st.level-p.entry-1;
+    var nextStake=(idx+1<p.lad.length)?p.lad[idx+1]:null;
+    var tail=nextStake?('没中就按表格买下一期 '+nextStake+' 元'):('没中就止损（本轮亏 '+stopAmt+' 元）');
     now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
-      '<div style="font-size:22px;font-weight:600;color:#d9a441">已经买了 第 '+st.level+' 期 '+st.stake+' 元</div>'+
-      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">等今晚开奖：中了就停；没中按下面表格买下一期（本轮已亏 '+st.cycle_loss+' 元）</div>';
+      '<div style="font-size:22px;font-weight:600;color:#d9a441">已买入 第 '+st.level+' 期 '+st.stake+' 元 · 待开奖</div>'+
+      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">'+nxp+'；中了就停，'+tail+'（本轮已亏 '+st.cycle_loss+' 元）</div>';
   }else if(st.misses>=st.need&&st.misses20>=st.need20){
     now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
-      '<div style="font-size:24px;font-weight:700;color:#d9a441">▶ 买入 '+p.lad[0]+' 元（第 4 期）</div>'+
-      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">条件已经满足：10 个号连续 3 期没中，且上一期 20 个号也没中</div>';
+      '<div style="font-size:26px;font-weight:700;color:#e05252">▶ 买入 '+p.lad[0]+' 元 · 待开奖</div>'+
+      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">'+nxp+'；中了就停，没中下一期买 '+(p.lad[1]||0)+' 元</div>';
   }else{
     var need10=st.need-st.misses, need20=st.need20-st.misses20;
     now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
@@ -678,6 +694,15 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   item('进场 / 止损',s.entries+' / '+s.stops,'止损一次亏 '+stopAmt+' 元');
   item('最大回撤',s.drawdown+' 元','最长连黑 '+s.max_streak+' 期');
   var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
+  if(st.mode==='bet'){
+    L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
+       '</td><td style="color:#d9a441">待开奖</td><td>第 '+st.level+' 期</td><td class="num">'+st.stake+
+       '</td><td style="color:#d9a441">待开奖</td></tr>';
+  }else if(st.misses>=st.need&&st.misses20>=st.need20){
+    L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
+       '</td><td style="color:#d9a441">待开奖</td><td>买入（第 '+(p.entry+1)+' 期）</td><td class="num">'+p.lad[0]+
+       '</td><td style="color:#d9a441">待开奖</td></tr>';
+  }
   p.log.slice().reverse().forEach(function(r){
     var lv=r.level?('第 '+r.level+' 期'):'观察';
     var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
