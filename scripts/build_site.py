@@ -821,17 +821,6 @@ function renderPlan(elId,p,label){
   var el=document.getElementById(elId); if(!el||!p)return;
   var s='<div class="muted">本期参考 '+p.picks.length+' 号：</div><div class="chips" style="margin-top:6px">'+
     p.picks.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
-  var cum=0, first=p.first||(p.entry+1);
-  s+='<table style="margin-top:10px"><tr><th>期数</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
-  p.lad.forEach(function(st,i){
-    var gain=Math.round(st*p.mult), net=gain-cum;
-    s+='<tr><td class="num">第 '+(i+first)+' 期</td><td class="num">'+st+'</td><td class="num">'+cum+'</td><td class="num">'+gain+'</td><td class="num '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+net+'</td></tr>';
-    cum+=st;
-  });
-  s+='</table>';
-  if(p.stat){
-    s+='<div class="legend">回测 '+p.stat.days+' 天：进场 '+p.stat.entries+' 次 ｜ 下注 '+p.stat.bets+' 期 ｜ 命中 '+p.stat.hits+' 次（命中率 '+p.stat.rate+'%）｜ 盈亏 '+(p.stat.profit>=0?'+':'')+p.stat.profit+' 元（年 '+(p.stat.annual>=0?'+':'')+p.stat.annual+'）｜ 最长连黑 '+p.stat.max_streak+' 期 ｜ 最大回撤 '+p.stat.drawdown+' ｜ 止损 '+p.stat.stops+' 次</div>';
-  }
   el.innerHTML=s;
 }
 
