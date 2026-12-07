@@ -610,7 +610,7 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="lockcard" id="lockHint">🔒 <span class="big">图表库、算法擂台与完整记录为<span class="gold">会员内容</span></span><br>
   <span class="muted">上面的开奖、体检与心理学为游客免费区 —— 往下滚到「会员中心」输入卡密解锁全部内容</span></div>
-<div class="muted" id="pv" style="text-align:center;margin:16px 0 4px;font-size:12px;opacity:.75"></div>
+<div class="muted" id="pv" style="display:none;text-align:center;margin:16px 0 4px;font-size:12px;opacity:.75"></div>
 </div>
 <div id="wm"></div>
 <div id="mask"></div>
@@ -870,6 +870,7 @@ function unlock(code){
   wrap.style.display='block';
   document.getElementById('lockHint').style.display='none';
   document.getElementById('wm').textContent='会员 '+code+' · '+G.updated;
+  if(code===OWNER_CARD){ try{ renderPV(); }catch(e){} }
   return true;
 }
 document.getElementById('goBtn').addEventListener('click',function(){
@@ -969,9 +970,11 @@ if(typeof location!=='undefined'){
 }
 console.log('%c数据档案馆','color:#d9a441;font-size:18px');
 console.log('%c会员数据经 XOR 流加密 + 卡密哈希校验：数据防搬运、卡密可逐个吊销。静态站的锁防君子不防工程师——需要真权限请上后端(Cloudflare Pages 免费档即可)。','color:#9aa3b2');
-// ---- 浏览量统计（abacus 免费计数，一个会话只计一次）----
-(function(){
+// ---- 浏览量统计（仅站长卡 VIP-2026 可见）----
+var OWNER_CARD='VIP-2026';
+function renderPV(){
   var el=document.getElementById('pv'); if(!el)return;
+  el.style.display='block';
   var counted=false;
   try{counted=sessionStorage.getItem('pv_seen')==='1';}catch(e){}
   var url=counted?'https://abacus.jasoncameron.dev/get/301399-xyz/views'
@@ -980,7 +983,7 @@ console.log('%c会员数据经 XOR 流加密 + 卡密哈希校验：数据防搬
     if(!counted){try{sessionStorage.setItem('pv_seen','1');}catch(e){}}
     el.textContent='本站累计访问 '+(d.value||0)+' 次';
   }).catch(function(){});
-})();
+}
 </script>
 </body>
 </html>
