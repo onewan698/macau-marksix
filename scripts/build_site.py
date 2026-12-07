@@ -62,9 +62,11 @@ if real and real.get("mode") == "watch":
                           "hit": _hit0, "bet": str(_d0) in _bet_dates})
 
 # ---- 实票方案：10 号（10 连黑 3 期 且 20 连黑 1 期 → 押第 4~8 期）----
-T_LAD = [140, 180, 230, 290, 370]         # 每中净赚 ≈520
+T_LAD = [140, 180, 230, 290, 370]         # 10 号，每中净赚 ≈520
 T_ENTRY = 3                               # 10 号：连黑 3 期
 T_ENTRY20 = 1                             # 20 号：连黑 1 期（同时满足）
+B_LAD = [400, 700, 1220, 2120, 3690]      # B 组 20 号，每中净赚 ≈540
+B_ENTRY = 3                               # B 组：20 号连黑 3 期
 
 
 def _picks10(hist, date_):
@@ -78,7 +80,7 @@ def _picks20(hist, date_):
     return set(base + extra)
 
 
-def _sim_plan(lad, mult, entry10, entry20, start=30):
+def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
     """观察期不买；10 号连黑 entry10 期且 20 号连黑 entry20 期后进场；中一次回观察；末档未中止损。"""
     bank = 0.0
     lvl = None
@@ -101,11 +103,12 @@ def _sim_plan(lad, mult, entry10, entry20, start=30):
         lv_disp = None
         s = 0
         pnl = 0
+        _hit = h10 if bet == "10" else h20
         if lvl is not None:
-            lv_disp = lvl + entry10 + 1
+            lv_disp = lvl + first_level - 1
             s = lad[lvl]
             bets += 1
-            if h10:
+            if _hit:
                 pnl = round(s * mult)
                 bank += pnl
                 hits += 1
@@ -136,29 +139,32 @@ def _sim_plan(lad, mult, entry10, entry20, start=30):
         need10 = max(0, entry10 - s10)
         need20 = max(0, entry20 - s20)
         if need10 == 0 and need20 == 0:
-            nxt = "可以买：下一期第 %d 期 %d 元" % (entry10 + 1, lad[0])
+            nxt = "可以买：下一期第 %d 期 %d 元" % (first_level, lad[0])
         else:
             parts = []
             if need10:
                 parts.append("10 号还差 %d 期" % need10)
             if need20:
                 parts.append("20 号还差 %d 期" % need20)
-            nxt = "观察中：%s（进场第 %d 期 %d 元）" % ("、".join(parts), entry10 + 1, lad[0])
+            nxt = "观察中：%s（进场第 %d 期 %d 元）" % ("、".join(parts), first_level, lad[0])
         status = {"mode": "watch", "misses": s10, "need": entry10,
                   "misses20": s20, "need20": entry20, "level": None,
                   "stake": 0, "cycle_loss": 0, "next_action": nxt}
     else:
-        nxt = ("下一期第 %d 期 %d 元" % (lvl + entry10 + 2, lad[lvl + 1]) if lvl + 1 < len(lad)
-               else "第 %d 期仍未中即止损回观察" % (lvl + entry10 + 1))
+        nxt = ("下一期第 %d 期 %d 元" % (lvl + first_level + 1, lad[lvl + 1]) if lvl + 1 < len(lad)
+               else "第 %d 期仍未中即止损回观察" % (lvl + first_level))
         status = {"mode": "bet", "misses": s10, "need": entry10,
-                  "misses20": s20, "need20": entry20, "level": lvl + entry10 + 1,
+                  "misses20": s20, "need20": entry20, "level": lvl + first_level,
                   "stake": lad[lvl], "cycle_loss": sum(lad[:lvl]), "next_action": nxt}
     return stat, status, log[-20:]
 
 
 _t_stat = _t_status = None
+_b_stat = _b_status = None
 _t_log = []
+_b_log = []
 _t_picks_next = None
+_b_picks_next = None
 try:
     from picks import STRATS as _SB
     _STRAT_B = _SB["日干五行相生"][1]
@@ -166,7 +172,9 @@ try:
     _nd = _last_d + timedelta(days=1)
     _hist_next = [d for d in draws if d["openTime"][:10] < str(_nd)]
     _t_picks_next = sorted(_picks10(_hist_next, _nd))
-    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20)
+    _b_picks_next = sorted(_picks20(_hist_next, _nd))
+    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4)
+    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=4)
     _last_ds = draws[-1]["openTime"][:10]
     _today_s = datetime.now().strftime("%Y-%m-%d")
     if _last_ds < _today_s:
@@ -400,7 +408,9 @@ guest = {
     "recent15": [draw_pack(d) for d in draws[-15:]],
     "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
     "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred, "zx": zx,
-    "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20,
+    "planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": 0, "entry20": B_ENTRY, "mult": 1.35, "first": 4,
+               "stat": _b_stat, "status": _b_status, "log": _b_log} if _b_picks_next else None),
+    "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20, "first": 4,
                 "mult": 3.7, "stat": _t_stat, "status": _t_status, "log": _t_log,
                 "next_date": _nd_date, "next_expect": _nd_expect}
                if _t_picks_next else None),
@@ -502,10 +512,7 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>实票跟踪 · 10 号方案 <span class="muted" style="font-weight:400">什么时候买、买多少、什么时候停</span></h2>
-    <div id="planNow" style="margin:10px 0 16px;padding:14px 16px;border:1px solid #3a3f4b;border-radius:10px;background:#1b1f27"></div>
-    <div id="planGuide"></div>
-    <div class="kpi" id="planKpi" style="margin-top:16px"></div>
+    <h2>实票跟踪 · 10 号方案 <span class="muted" style="font-weight:400">每期买不买、买多少</span></h2>
     <div id="planLedger" style="margin-top:12px"></div>
     <div class="legend" id="planNote"></div>
   </div>
@@ -514,6 +521,12 @@ HTML = r"""<!DOCTYPE html>
     <h2>10 号方案：10 连黑 3 期 + 20 连黑 1 期后进场（每中一次净赚约 520 元）</h2>
     <div class="legend" style="margin-bottom:10px">只买「日干五行相生」的 10 个号，押 1 赔 47（中奖净赚 3.7×注额）；同时满足 10 号连黑 3 期、20 号（策略10+随机10）连黑 1 期后，第 4 期 140 元进场 → 180 → 230 → 290 → 370，中一次回观察；第 8 期仍未中即止损（本轮亏 1,210 元）。</div>
     <div id="plan10"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>B 组方案：20 个号（策略10 + 随机10）</h2>
+    <div class="legend" style="margin-bottom:10px">20 号连黑 3 期后第 4 期进场：400 → 700 → 1220 → 2120 → 3690 元，中一次净赚约 540 元即回观察；第 8 期仍未中则止损（本轮亏 8,130 元）。</div>
+    <div id="planB"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -649,50 +662,11 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   G.gaps.map(function(g){return g.from+' → '+g.to+'（缺 '+g.days+' 天）';}).join('；')+
   '。<b class="neg">天天开奖的彩种连续近两个月停开，是"非官方"最直观的注脚。</b>';
 
-// ---- 实票跟踪（10 号方案）：现在该不该买 ----
+// ---- 实票跟踪（10 号方案）明细 ----
 (function(){
   var p=G.plan10; if(!p)return;
-  var st=p.status, s=p.stat;
+  var st=p.status;
   var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
-  var now=document.getElementById('planNow');
-  var nxp='（第 '+p.next_expect+' 期 · '+p.next_date+' 开奖）';
-  if(st.mode==='bet'){
-    var idx=st.level-p.entry-1;
-    var nextStake=(idx+1<p.lad.length)?p.lad[idx+1]:null;
-    var tail=nextStake?('没中就按表格买下一期 '+nextStake+' 元'):('没中就止损（本轮亏 '+stopAmt+' 元）');
-    now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
-      '<div style="font-size:22px;font-weight:600;color:#d9a441">已买入 第 '+st.level+' 期 '+st.stake+' 元 · 待开奖</div>'+
-      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">'+nxp+'；中了就停，'+tail+'（本轮已亏 '+st.cycle_loss+' 元）</div>';
-  }else if(st.misses>=st.need&&st.misses20>=st.need20){
-    now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
-      '<div style="font-size:26px;font-weight:700;color:#e05252">▶ 买入 '+p.lad[0]+' 元 · 待开奖</div>'+
-      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">'+nxp+'；中了就停，没中下一期买 '+(p.lad[1]||0)+' 元</div>';
-  }else{
-    var need10=st.need-st.misses, need20=st.need20-st.misses20;
-    now.innerHTML='<div style="font-size:13px;color:#9aa3b2;margin-bottom:4px">现在要做什么</div>'+
-      '<div style="font-size:24px;font-weight:600;color:#9aa3b2">不用买，继续等</div>'+
-      '<div style="font-size:13px;color:#9aa3b2;margin-top:4px">还差 '+(need10>0?('连黑 '+need10+' 期'):'')+
-      (need20>0?((need10>0?'、':'')+'上一期 20 个号没中'):'')+'；满足后下一期买 '+p.lad[0]+' 元</div>';
-  }
-  var guide=[
-    ['还没连续 3 期没中','不用买，继续等'],
-    ['连续 3 期没中，且上一期 20 个号也没中','买入 '+p.lad[0]+' 元（第 4 期）'],
-    ['第 4 期 '+p.lad[0]+' 没中','下一期买入 '+p.lad[1]+' 元（第 5 期）'],
-    ['第 5 期 '+p.lad[1]+' 没中','下一期买入 '+p.lad[2]+' 元（第 6 期）'],
-    ['第 6 期 '+p.lad[2]+' 没中','下一期买入 '+p.lad[3]+' 元（第 7 期）'],
-    ['第 7 期 '+p.lad[3]+' 没中','下一期买入 '+p.lad[4]+' 元（第 8 期）'],
-    ['任意一期中了','立刻停，回到"继续等"'],
-    ['第 8 期 '+p.lad[4]+' 也没中','停手（本轮亏 '+stopAmt+' 元）；下一期若条件仍满足，重新从 '+p.lad[0]+' 开始']
-  ];
-  var g='<div class="legend" style="margin-bottom:6px">一图看懂：什么时候买、买多少、什么时候停</div><table><tr><th>现在的情况</th><th>你要做什么</th></tr>';
-  guide.forEach(function(r){g+='<tr><td>'+r[0]+'</td><td><b>'+r[1]+'</b></td></tr>';});
-  document.getElementById('planGuide').innerHTML=g+'</table>';
-  var k=document.getElementById('planKpi'); k.innerHTML='';
-  function item(l,v,x){k.innerHTML+='<div>'+l+'<b>'+v+'</b><span class="muted">'+x+'</span></div>';}
-  item('累计盈亏',(s.profit>=0?'+':'')+s.profit+' 元',s.days+' 天回测，年化 '+(s.annual>=0?'+':'')+s.annual);
-  item('下注命中率',s.rate+'%','命中 '+s.hits+' / 下注 '+s.bets+' 期（保本 21.28%）');
-  item('进场 / 止损',s.entries+' / '+s.stops,'止损一次亏 '+stopAmt+' 元');
-  item('最大回撤',s.drawdown+' 元','最长连黑 '+s.max_streak+' 期');
   var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need&&st.misses20>=st.need20);
   var pst,amt,pres;
@@ -894,12 +868,14 @@ function renderPlan(elId,p,label){
     if(st.mode==='bet'){
       s+='<div class="muted" style="margin-top:10px">当前状态：<b style="color:#d9a441">下注中 · 第 '+st.level+' 期（注额 '+st.stake+' 元）</b>｜本轮已亏 '+st.cycle_loss+' 元</div>';
     }else{
-      s+='<div class="muted" style="margin-top:10px">当前状态：<b style="color:#9aa3b2">观察中</b>｜10 号连黑 '+st.misses+'/'+st.need+
-         ' 期 · 20 号连黑 '+st.misses20+'/'+st.need20+' 期</div>';
+      var _ps=[];
+      if(st.need>0){_ps.push('10 号连黑 '+st.misses+'/'+st.need+' 期');}
+      if(st.need20>0){_ps.push('20 号连黑 '+st.misses20+'/'+st.need20+' 期');}
+      s+='<div class="muted" style="margin-top:10px">当前状态：<b style="color:#9aa3b2">观察中</b>｜'+_ps.join(' · ')+'</div>';
     }
     if(st.next_action){s+='<div class="legend">'+st.next_action+'</div>';}
   }
-  var cum=0, first=p.entry+1;
+  var cum=0, first=p.first||(p.entry+1);
   s+='<table style="margin-top:10px"><tr><th>期数</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
   p.lad.forEach(function(st,i){
     var gain=Math.round(st*p.mult), net=gain-cum;
@@ -912,6 +888,7 @@ function renderPlan(elId,p,label){
   }
   el.innerHTML=s;
 }
+renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
 
 // ---- 三肖玩法回测 ----
