@@ -513,7 +513,8 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="card" style="margin-top:14px">
     <h2>实票跟踪 · 10 号方案 <span class="muted" style="font-weight:400">每期买不买、买多少</span></h2>
-    <div id="planLedger" style="margin-top:12px"></div>
+    <div class="muted" id="planNowLine" style="margin-bottom:8px"></div>
+    <div id="planLedger" style="margin-top:6px"></div>
     <div class="legend" id="planNote"></div>
   </div>
 
@@ -667,19 +668,25 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   var p=G.plan10; if(!p)return;
   var st=p.status;
   var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
-  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
+  var nl=document.getElementById('planNowLine');
+  if(st.mode==='bet'){nl.innerHTML='现在：已买入 第 '+st.level+' 期 '+st.stake+' 元，待开奖';}
+  else if(st.misses>=st.need&&st.misses20>=st.need20){nl.innerHTML='<b style="color:#d9a441">现在：可以买入 '+p.lad[0]+' 元（待开奖）</b>';}
+  else{nl.innerHTML='现在：不用买 —— 10 号策略已连续没中 <b style="color:#d9a441">'+st.misses+'</b> 期（要满 '+st.need+' 期）'+
+    (st.need20>0?('，20 号已连黑 '+st.misses20+' 期'):'');}
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>10 号策略</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need&&st.misses20>=st.need20);
   var pst,amt,pres;
   if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
   else if(_fire){ pst='买入（第 '+(p.entry+1)+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
   else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
   L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
-     '</td><td style="color:#d9a441">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+     '</td><td style="color:#d9a441">待开</td><td class="muted">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
   p.log.slice().reverse().forEach(function(r){
     var lv=r.level?('第 '+r.level+' 期'):'观察';
     var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
       :'<span class="muted">不买</span>';
-    L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+
+    L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
+       '<td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
        '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
   });
   document.getElementById('planLedger').innerHTML=L+'</table>';
