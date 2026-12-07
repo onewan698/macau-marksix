@@ -698,7 +698,7 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   var p=G.plan10; if(!p)return;
   var st=p.status;
   var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
-  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>10 号策略</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>10 号策略</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need&&st.misses20>=st.need20);
   var pst,amt,pres;
   if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
@@ -901,7 +901,7 @@ function renderPlan(elId,p,label){
   var st=p.status;
   document.getElementById('zPicks').innerHTML='本期三肖：<b style="color:#d9a441">'+p.trio.join(' / ')+'</b>（'+p.nums.length+' 个号）<div class="chips" style="margin-top:6px">'+
     p.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
-  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need);
   var pst,amt,pres;
   if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
@@ -926,7 +926,7 @@ function renderPlan(elId,p,label){
   var st=p.status;
   document.getElementById('pPicks').innerHTML='本期三肖：<b style="color:#d9a441">'+p.trio.join(' / ')+'</b>（'+p.nums.length+' 个号）<div class="chips" style="margin-top:6px">'+
     p.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
-  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need);
   var pst,amt,pres;
   if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
