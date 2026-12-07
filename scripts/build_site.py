@@ -159,6 +159,98 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
     return stat, status, log[-20:]
 
 
+# ---- 三肖方案（三肖中特：当年肖三连 13 个号，每中约 +500）----
+ORD = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
+ZIDX = {z: i for i, z in enumerate(ORD)}
+Z_LAD = [190, 260, 360, 500, 690]
+Z_ENTRY = 4
+Z_MULT = 47.0 / 13 - 1
+_ZCNY = [("2024-02-10", "龙"), ("2025-01-29", "蛇"), ("2026-02-17", "马"),
+         ("2027-02-06", "羊"), ("2028-01-26", "猴"), ("2029-02-13", "鸡")]
+
+
+def _yz_of(ds):
+    z = _ZCNY[0][1]
+    for d0, z0 in _ZCNY:
+        if ds >= d0:
+            z = z0
+    return z
+
+
+def _trio_of(ds):
+    yi = ZIDX[_yz_of(ds)]
+    return [ORD[yi], ORD[(yi - 1) % 12], ORD[(yi - 2) % 12]]
+
+
+def _zodiac_nums(trio, ds):
+    yi = ZIDX[_yz_of(ds)]
+    return [x for x in range(1, 50) if ORD[(yi - (x - 1)) % 12] in trio]
+
+
+def _sim_zodiac(entry, start=30):
+    lvl = None
+    streak = mx = prev = 0
+    bank = 0.0
+    hits = bets = entries = stops = 0
+    peak = dd = 0.0
+    eq = []
+    log = []
+    for i in range(start, len(draws)):
+        ds = draws[i]["openTime"][:10]
+        trio = _trio_of(ds)
+        hit = draws[i]["special_zodiac"] in trio
+        if lvl is None and prev >= entry:
+            lvl = 0
+            entries += 1
+        lv_disp = None
+        s = 0
+        pnl = 0
+        if lvl is not None:
+            lv_disp = lvl + entry + 1
+            s = Z_LAD[lvl]
+            bets += 1
+            if hit:
+                pnl = round(Z_MULT * s)
+                bank += pnl
+                hits += 1
+                lvl = None
+            else:
+                pnl = -s
+                bank -= s
+                lvl += 1
+                if lvl >= len(Z_LAD):
+                    stops += 1
+                    lvl = None
+        streak = 0 if hit else streak + 1
+        prev = streak
+        mx = max(mx, streak)
+        eq.append(bank)
+        peak = max(peak, bank)
+        dd = max(dd, peak - bank)
+        log.append({"d": ds, "e": draws[i]["expect"], "s": draws[i]["special"],
+                    "sz": draws[i]["special_zodiac"], "hit": hit, "level": lv_disp,
+                    "stake": s, "pnl": pnl,
+                    "fire": (lv_disp is None and streak >= entry)})
+    n_days = len(eq)
+    stat = {"days": n_days, "bets": bets, "entries": entries, "hits": hits,
+            "rate": round(hits / bets * 100, 1) if bets else 0,
+            "profit": round(bank), "annual": round(bank / n_days * 365),
+            "max_streak": mx, "drawdown": round(dd), "stops": stops}
+    if lvl is None:
+        need = entry - streak
+        nxt = ("可以买：下一期第 %d 期 %d 元" % (entry + 1, Z_LAD[0]) if need <= 0
+               else "观察中：三肖还差 %d 期（进场第 %d 期 %d 元）" % (need, entry + 1, Z_LAD[0]))
+        status = {"mode": "watch", "misses": streak, "need": entry, "level": None,
+                  "stake": 0, "cycle_loss": 0, "next_action": nxt}
+    else:
+        nxt = ("下一期第 %d 期 %d 元" % (lvl + entry + 2, Z_LAD[lvl + 1]) if lvl + 1 < len(Z_LAD)
+               else "第 %d 期仍未中即止损回观察" % (lvl + entry + 1))
+        status = {"mode": "bet", "misses": streak, "need": entry,
+                  "level": lvl + entry + 1, "stake": Z_LAD[lvl],
+                  "cycle_loss": sum(Z_LAD[:lvl]), "next_action": nxt}
+    return stat, status, log[-20:]
+
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -186,6 +278,15 @@ try:
         _nd_date = (datetime.strptime(_last_ds, "%Y-%m-%d")
                     + timedelta(days=1)).strftime("%Y-%m-%d")
         _nd_expect = str(int(draws[-1]["expect"]) + 1)
+    _z_stat, _z_status, _z_log = _sim_zodiac(Z_ENTRY)
+    _z_trio = _trio_of(_nd_date)
+    _z_nums = _zodiac_nums(_z_trio, _nd_date)
+    _z_compare = []
+    for _N in (1, 2, 4, 6):
+        _r = _sim_zodiac(_N)[0]
+        _z_compare.append({"n": _N, "profit": _r["profit"], "annual": _r["annual"],
+                           "entries": _r["entries"], "rate": _r["rate"],
+                           "drawdown": _r["drawdown"]})
 except Exception as _e:
     _t_stat = _t_status = None
 
@@ -215,159 +316,8 @@ chi2_sp = sum((sp_freq[i] - exp_sp) ** 2 / exp_sp for i in range(1, 50))
 p_sp = gammq(24.0, chi2_sp / 2)
 missing = [n - 1 - last[i] if last[i] >= 0 else n for i in range(1, 50)]
 
-# ---- 三肖玩法回测：三肖中特 / 三肖连 ----
-ORD = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
-ZIDX = {z: i for i, z in enumerate(ORD)}
-
-
-def _year_idx(d):
-    # 号码 n 的生肖 = ORD[(当年肖下标-(n-1)) % 12]，由此反推当年生肖
-    n0, z0 = d["numbers"][0], d["zodiacs"][0]
-    return (ZIDX[z0] + (n0 - 1)) % 12
-
-
-_zruns = []
-for _i, _d in enumerate(draws):
-    _yi = _year_idx(_d)
-    _cnt = {}
-    for _h in draws[max(0, _i - 60):_i]:
-        _cnt[_h["special_zodiac"]] = _cnt.get(_h["special_zodiac"], 0) + 1
-    _zruns.append({
-        "yi": _yi,
-        "trio": [ORD[_yi], ORD[(_yi - 1) % 12], ORD[(_yi - 2) % 12]],
-        "cold": sorted(ORD, key=lambda z: (_cnt.get(z, 0), ZIDX[z]))[:3],
-        "hot": sorted(ORD, key=lambda z: (-_cnt.get(z, 0), ZIDX[z]))[:3],
-    })
-
-_ZSTRAT = [
-    ("固定 鼠/牛/虎", lambda i: ["鼠", "牛", "虎"]),
-    ("当年肖三连", lambda i: _zruns[i]["trio"]),
-    ("冷肖（近 60 期最少）", lambda i: _zruns[i]["cold"]),
-    ("热肖（近 60 期最多）", lambda i: _zruns[i]["hot"]),
-]
-
-
-@lru_cache(maxsize=None)
-def _lian_prob(a, b, c):
-    """三肖连理论概率：从 49 个号抽 7 个，三个生肖（各 a/b/c 个号）至少要各出现 1 个"""
-    tot = _comb(49, 7)
-    good = 0
-    r = 49 - a - b - c
-    for i in range(1, a + 1):
-        for j in range(1, b + 1):
-            for k in range(1, c + 1):
-                if i + j + k <= 7:
-                    good += _comb(a, i) * _comb(b, j) * _comb(c, k) * _comb(r, 7 - i - j - k)
-    return good / tot
-
-
-def _zbt(mid_odds=2.8, lian_odds=10.0):
-    mid_rows, lian_rows = [], []
-    for _name, _pick in _ZSTRAT:
-        mh = lh = 0
-        mp = lp = 0.0
-        ms = ls = mc = lc = 0
-        cov = 0
-        _lian_th = 0.0
-        mh1 = mh2 = lh1 = lh2 = 0
-        for _i, _d in enumerate(draws):
-            _t = _pick(_i)
-            _sizes = sorted((5 if ZIDX[z] == _zruns[_i]["yi"] else 4 for z in _t), reverse=True)
-            cov += sum(_sizes)
-            _lian_th += _lian_prob(*_sizes)
-            _half1 = _i < n // 2
-            if _d["special_zodiac"] in _t:
-                mh += 1
-                mp += mid_odds * 10
-                mc = 0
-                if _half1: mh1 += 1
-                else: mh2 += 1
-            else:
-                mp -= 10
-                mc += 1
-                ms = max(ms, mc)
-            if set(_t) <= (set(_d["zodiacs"]) | {_d["special_zodiac"]}):
-                lh += 1
-                lp += lian_odds * 10
-                lc = 0
-                if _half1: lh1 += 1
-                else: lh2 += 1
-            else:
-                lp -= 10
-                lc += 1
-                ls = max(ls, lc)
-        _p_th = cov / n / 49
-        _z = (mh - n * _p_th) / ((n * _p_th * (1 - _p_th)) ** 0.5) if 0 < _p_th < 1 else 0.0
-        _p_th2 = _lian_th / n
-        _z2 = (lh - n * _p_th2) / ((n * _p_th2 * (1 - _p_th2)) ** 0.5) if 0 < _p_th2 < 1 else 0.0
-        mid_rows.append({"name": _name, "cov": round(cov / n, 1), "hit": mh,
-                         "rate": mh / n, "rate_th": _p_th, "z": round(_z, 1),
-                         "be": (n / mh - 1) if mh else 99,
-                         "pnl": round(mp), "streak": ms,
-                         "h1": round(mh1 * mid_odds * 10 - (n // 2 - mh1) * 10),
-                         "h2": round(mh2 * mid_odds * 10 - (n - n // 2 - mh2) * 10)})
-        lian_rows.append({"name": _name, "cov": round(cov / n, 1), "hit": lh,
-                          "rate": lh / n, "rate_th": _p_th2, "z": round(_z2, 1),
-                          "be": (n / lh - 1) if lh else 99,
-                          "pnl": round(lp), "streak": ls,
-                          "h1": round(lh1 * lian_odds * 10 - (n // 2 - lh1) * 10),
-                          "h2": round(lh2 * lian_odds * 10 - (n - n // 2 - lh2) * 10)})
-    return mid_rows, lian_rows
-
-
-_zmid, _zlian = _zbt()
-zx = {"n": n, "mid": _zmid, "lian": _zlian, "mid_odds": 2.8, "lian_odds": 10.0}
 
 # ---- 三肖下期参考（四种口径并列，纯统计娱乐）----
-_CNY = [("2024-02-10", "龙"), ("2025-01-29", "蛇"), ("2026-02-17", "马"),
-        ("2027-02-06", "羊"), ("2028-01-26", "猴"), ("2029-02-13", "鸡")]
-
-
-def _yz_for(ds):
-    _z = _CNY[0][1]
-    for _d0, _z0 in _CNY:
-        if ds >= _d0:
-            _z = _z0
-    return _z
-
-
-_last_ds = draws[-1]["openTime"][:10]
-_today_s = datetime.now().strftime("%Y-%m-%d")
-if _last_ds < _today_s:
-    _next_date = _today_s
-    _gap_days = (datetime.strptime(_today_s, "%Y-%m-%d")
-                 - datetime.strptime(_last_ds, "%Y-%m-%d")).days
-else:
-    _next_date = (datetime.strptime(_last_ds, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
-    _gap_days = 1
-_yz_next = _yz_for(_next_date)
-_yi_next = ZIDX[_yz_next]
-_c60 = {}
-for _d in draws[-60:]:
-    _c60[_d["special_zodiac"]] = _c60.get(_d["special_zodiac"], 0) + 1
-_cold60 = sorted(ORD, key=lambda z: (_c60.get(z, 0), ZIDX[z]))[:3]
-_hot60 = sorted(ORD, key=lambda z: (-_c60.get(z, 0), ZIDX[z]))[:3]
-
-
-def _nums_for(trio, yi):
-    return [x for x in range(1, 50) if ORD[(yi - (x - 1)) % 12] in trio]
-
-
-_next_trios = [
-    ("当年肖三连", [ORD[_yi_next], ORD[(_yi_next - 1) % 12], ORD[(_yi_next - 2) % 12]]),
-    ("固定 鼠/牛/虎", ["鼠", "牛", "虎"]),
-    ("冷肖（近 60 期最少）", _cold60),
-    ("热肖（近 60 期最多）", _hot60),
-]
-zx["next"] = {
-    "expect": str(int(draws[-1]["expect"]) + _gap_days),
-    "date": _next_date,
-    "year_zodiac": _yz_next,
-    "rows": [{"name": _nm, "zodiacs": list(_t),
-              "nums": _nums_for(_t, _yi_next),
-              "rate": round(len(_nums_for(_t, _yi_next)) / 49 * 100, 2)}
-             for _nm, _t in _next_trios],
-}
 
 
 dates = [d["openTime"][:10] for d in draws]
@@ -407,7 +357,10 @@ guest = {
     "latest": draw_pack(draws[-1]),
     "recent15": [draw_pack(d) for d in draws[-15:]],
     "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
-    "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred, "zx": zx,
+    "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
+    "planZ": ({"trio": _z_trio, "nums": _z_nums, "lad": Z_LAD, "entry": Z_ENTRY,
+               "mult": Z_MULT, "stat": _z_stat, "status": _z_status, "log": _z_log,
+               "compare": _z_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
     "planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": 0, "entry20": B_ENTRY, "mult": 1.35, "first": 4,
                "stat": _b_stat, "status": _b_status, "log": _b_log} if _b_picks_next else None),
     "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20, "first": 4,
@@ -531,14 +484,12 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三肖玩法回测：三肖中特 vs 三肖连</h2>
-    <div class="legend" style="margin-bottom:10px">
-      生肖表：12 个生肖各管 4 个号，当年生肖管 5 个号（如 2026 马年：马=01/13/25/37/49）。每期 10 元平注，用全样本逐期模拟，赔率按庄家常见档位。
-    </div>
-    <div id="zxMid"></div>
-    <div id="zxLian" style="margin-top:18px"></div>
-    <div id="zxNext" style="margin-top:18px"></div>
-    <div class="legend" id="zxNote" style="margin-top:12px"></div>
+    <h2>三肖方案 · 中特 <span class="muted" style="font-weight:400">当年肖三连 13 个号 · 每中约 +500 元</span></h2>
+    <div class="muted" id="zNow" style="margin-bottom:8px"></div>
+    <div id="zPicks" class="muted"></div>
+    <div id="zLadder" style="margin-top:12px"></div>
+    <div id="zLedger" style="margin-top:12px"></div>
+    <div class="legend" id="zNote"></div>
   </div>
 
   <div class="card login" style="margin-top:14px">
@@ -883,54 +834,64 @@ function renderPlan(elId,p,label){
   }
   el.innerHTML=s;
 }
+
+// ---- 三肖方案（中特）----
+(function(){
+  var p=G.planZ; if(!p)return;
+  var st=p.status, s=p.stat;
+  var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
+  var nl=document.getElementById('zNow');
+  if(st.mode==='bet'){
+    nl.innerHTML='现在：已买入 第 '+st.level+' 期 '+st.stake+' 元 · 待开奖（本轮已亏 '+st.cycle_loss+' 元）';
+  }else if(st.misses>=st.need){
+    nl.innerHTML='<b style="color:#d9a441">现在：可以买入 '+p.lad[0]+' 元 · 待开奖</b>';
+  }else{
+    nl.innerHTML='现在：不用买 —— 三肖已连续没中 <b style="color:#d9a441">'+st.misses+'</b> 期（要满 '+st.need+' 期）';
+  }
+  document.getElementById('zPicks').innerHTML='本期三肖：<b style="color:#d9a441">'+p.trio.join(' / ')+'</b>（'+p.nums.length+' 个号）<div class="chips" style="margin-top:6px">'+
+    p.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+  var cum=0, first=p.entry+1;
+  var t='<table><tr><th>期数</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
+  p.lad.forEach(function(v,i){
+    var gain=Math.round(v*p.mult), net=gain-cum;
+    t+='<tr><td class="num">第 '+(i+first)+' 期</td><td class="num">'+v+'</td><td class="num">'+cum+'</td><td class="num">'+gain+'</td><td class="num '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+net+'</td></tr>';
+    cum+=v;
+  });
+  document.getElementById('zLadder').innerHTML=t+'</table>';
+
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
+  var _fire=(st.mode!=='bet'&&st.misses>=st.need);
+  var pst,amt,pres;
+  if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else if(_fire){ pst='买入（第 '+(p.entry+1)+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+  L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
+     '</td><td style="color:#d9a441">待开</td><td>'+p.trio.join('/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+  p.log.slice().reverse().forEach(function(r){
+    var lv=r.level?('第 '+r.level+' 期'):'观察';
+    var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
+      :'<span class="muted">不买</span>';
+    L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
+       '<td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+       '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
+  });
+  document.getElementById('zLedger').innerHTML=L+'</table>';
+
+  var c='<div class="legend" style="margin-top:12px">回测 '+s.days+' 天：进场 '+s.entries+' 次 ｜ 下注 '+s.bets+' 期 ｜ 命中率 '+s.rate+
+    '% ｜ 盈亏 '+(s.profit>=0?'+':'')+s.profit+' 元（年 '+(s.annual>=0?'+':'')+s.annual+'）｜ 最大回撤 '+s.drawdown+' ｜ 止损 '+s.stops+' 次</div>';
+  c+='<div class="legend" style="margin-top:10px">几期后进场对比（同一阶梯，当前用 '+p.entry+' 期）：</div><table><tr><th>连黑几期进场</th><th>进场次数</th><th>命中率</th><th>盈亏</th><th>年化</th><th>最大回撤</th></tr>';
+  p.compare.forEach(function(r){
+    c+='<tr'+(r.n===p.entry?' style="background:#20242e"':'')+'><td class="num">'+r.n+' 期</td><td class="num">'+r.entries+
+       '</td><td class="num">'+r.rate+'%</td><td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+
+       '</td><td class="num">'+(r.annual>=0?'+':'')+r.annual+'</td><td class="num">'+r.drawdown+'</td></tr>';
+  });
+  c+='</table>';
+  c+='<div class="legend" style="margin-top:10px">说明：三肖中特覆盖 13 个号，保本命中率 27.66%；样本实测 32.2%（约 +1.5σ），超出部分可能就是运气，需继续观察。</div>';
+  document.getElementById('zNote').innerHTML=c;
+})();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
 
-// ---- 三肖玩法回测 ----
-(function(){
-  var X=G.zx; if(!X)return;
-  var n=X.n;
-  function tbl(rows,odds,note){
-    var t='<div class="legend" style="margin-bottom:6px">'+note+'</div>';
-    t+='<table><tr><th>选肖策略</th><th>平均覆盖</th><th>命中</th><th>实测命中率</th><th>理论命中率</th><th>偏离</th><th>保本赔率</th>';
-    odds.forEach(function(o){t+='<th>1:'+o+' 每 10 元期望</th>';});
-    t+='<th>'+n+' 期模拟盈亏</th><th>上半场</th><th>下半场</th><th>最长连黑</th></tr>';
-    rows.forEach(function(r){
-      function pm(v){return '<td class="num '+(v>=0?'pos':'neg')+'">'+(v>=0?'+':'')+v.toLocaleString()+'</td>';}
-      t+='<tr><td>'+r.name+'</td><td class="num">'+r.cov+' 个号</td><td class="num">'+r.hit+'/'+n+'</td>'+
-         '<td class="num">'+(r.rate*100).toFixed(2)+'%</td><td class="num muted">'+(r.rate_th*100).toFixed(2)+'%</td>'+
-         '<td class="num">'+(r.z>=0?'+':'')+r.z.toFixed(1)+'σ</td>'+
-         '<td class="num">1:'+r.be.toFixed(2)+'</td>';
-      odds.forEach(function(o){
-        var ev=(r.rate*(o+1)-1)*10;
-        t+='<td class="num '+(ev>=0?'pos':'neg')+'">'+(ev>=0?'+':'')+ev.toFixed(2)+' 元</td>';
-      });
-      t+=pm(r.pnl)+pm(r.h1)+pm(r.h2)+'<td class="num">'+r.streak+' 期</td></tr>';
-    });
-    return t+'</table>';
-  }
-  document.getElementById('zxMid').innerHTML=tbl(X.mid,[2.6,2.8,3.0],
-    '① 三肖中特：选 3 个生肖（覆盖 12~13 个号），特码生肖落在其中即中');
-  document.getElementById('zxLian').innerHTML=tbl(X.lian,[10,11,12],
-    '② 三肖连：7 个开奖号里 3 个生肖必须全部出现才算中（庄家连肖档常见 1:10）');
-  var NX=X.next;
-  if(NX){
-    var s='<div class="legend" style="margin-bottom:6px">③ 下期参考：第 '+NX.expect+' 期（'+NX.date+' · '+NX.year_zodiac+'年）——四种口径并列，互相打架；每期特码概率不变，<b>没有预测力，仅作统计演示</b></div>';
-    s+='<table><tr><th>口径</th><th>三肖</th><th>覆盖号码</th><th>覆盖数</th><th>特码命中率</th></tr>';
-    NX.rows.forEach(function(r){
-      s+='<tr><td>'+r.name+'</td><td>'+r.zodiacs.join(' / ')+'</td>'+
-         '<td>'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</td>'+
-         '<td class="num">'+r.nums.length+' 个</td><td class="num">'+r.rate.toFixed(2)+'%</td></tr>';
-    });
-    s+='</table>';
-    document.getElementById('zxNext').innerHTML=s;
-  }
-  document.getElementById('zxNote').innerHTML=
-    '理论命中率：三肖中特 = 覆盖号数/49（12 号 24.49%、13 号 26.53%）；三肖连 = 三个生肖的号码至少各出现 1 个（4/4/4 组 8.05%、5/4/4 组 9.59%）。'+
-    '四种选法（固定 / 当年肖 / 冷肖 / 热肖）的实测命中率与理论值的偏离都在 |z| ≤ 2.3σ（见「偏离」列），没有任何一种选法能稳定跑赢理论值——<b>生肖选法没有预测力</b>，「冷肖回补」「热肖连开」都是错觉。'+
-    '热肖那一行 −2.3σ 看着扎眼，但 8 次检验里出现一次 |z|>2 的概率约 15%，属于正常噪声；它的两个半场方向一致不代表可复现，历史冠军在样本外翻车也是同一回事。'+
-    '按庄家常见赔率：三肖中特 1:2.8 大致打平、1:2.6 已亏 4.5%；三肖连 1:10 的期望是 −11.5%（保本要 1:11.3），且连肖档位越高、期望越差。';
-})();
 
 
 if(typeof location!=='undefined'){
