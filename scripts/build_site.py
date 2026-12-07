@@ -251,6 +251,76 @@ def _sim_zodiac(entry, start=30):
     return stat, status, log[-20:]
 
 
+# ---- 平三肖方案（3 生肖在 7 个开奖号里全部出现，1:10，每中约 +500）----
+P_LAD = [50, 55, 60, 65, 75]
+P_ENTRY = 6
+P_MULT = 10.0
+
+
+def _sim_ping(entry, start=30):
+    lvl = None
+    streak = mx = prev = 0
+    bank = 0.0
+    hits = bets = entries = stops = 0
+    peak = dd = 0.0
+    eq = []
+    log = []
+    for i in range(start, len(draws)):
+        ds = draws[i]["openTime"][:10]
+        trio = _trio_of(ds)
+        zs = set(draws[i]["zodiacs"]) | {draws[i]["special_zodiac"]}
+        hit = set(trio) <= zs
+        if lvl is None and prev >= entry:
+            lvl = 0
+            entries += 1
+        lv_disp = None
+        s = 0
+        pnl = 0
+        if lvl is not None:
+            lv_disp = lvl + entry + 1
+            s = P_LAD[lvl]
+            bets += 1
+            if hit:
+                pnl = round(P_MULT * s)
+                bank += pnl
+                hits += 1
+                lvl = None
+            else:
+                pnl = -s
+                bank -= s
+                lvl += 1
+                if lvl >= len(P_LAD):
+                    stops += 1
+                    lvl = None
+        streak = 0 if hit else streak + 1
+        prev = streak
+        mx = max(mx, streak)
+        eq.append(bank)
+        peak = max(peak, bank)
+        dd = max(dd, peak - bank)
+        log.append({"d": ds, "e": draws[i]["expect"], "s": draws[i]["special"],
+                    "hit": hit, "level": lv_disp, "stake": s, "pnl": pnl,
+                    "fire": (lv_disp is None and streak >= entry)})
+    n_days = len(eq)
+    stat = {"days": n_days, "bets": bets, "entries": entries, "hits": hits,
+            "rate": round(hits / bets * 100, 1) if bets else 0,
+            "profit": round(bank), "annual": round(bank / n_days * 365),
+            "max_streak": mx, "drawdown": round(dd), "stops": stops}
+    if lvl is None:
+        need = entry - streak
+        nxt = ("可以买：下一期第 %d 期 %d 元" % (entry + 1, P_LAD[0]) if need <= 0
+               else "观察中：还差 %d 期（进场第 %d 期 %d 元）" % (need, entry + 1, P_LAD[0]))
+        status = {"mode": "watch", "misses": streak, "need": entry, "level": None,
+                  "stake": 0, "cycle_loss": 0, "next_action": nxt}
+    else:
+        nxt = ("下一期第 %d 期 %d 元" % (lvl + entry + 2, P_LAD[lvl + 1]) if lvl + 1 < len(P_LAD)
+               else "第 %d 期仍未中即止损回观察" % (lvl + entry + 1))
+        status = {"mode": "bet", "misses": streak, "need": entry,
+                  "level": lvl + entry + 1, "stake": P_LAD[lvl],
+                  "cycle_loss": sum(P_LAD[:lvl]), "next_action": nxt}
+    return stat, status, log[-20:]
+
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -278,6 +348,13 @@ try:
         _nd_date = (datetime.strptime(_last_ds, "%Y-%m-%d")
                     + timedelta(days=1)).strftime("%Y-%m-%d")
         _nd_expect = str(int(draws[-1]["expect"]) + 1)
+    _p_stat, _p_status, _p_log = _sim_ping(P_ENTRY)
+    _p_compare = []
+    for _N in (1, 2, 4, 6, 8):
+        _r = _sim_ping(_N)[0]
+        _p_compare.append({"n": _N, "profit": _r["profit"], "annual": _r["annual"],
+                           "entries": _r["entries"], "rate": _r["rate"],
+                           "drawdown": _r["drawdown"]})
     _z_stat, _z_status, _z_log = _sim_zodiac(Z_ENTRY)
     _z_trio = _trio_of(_nd_date)
     _z_nums = _zodiac_nums(_z_trio, _nd_date)
@@ -358,6 +435,9 @@ guest = {
     "recent15": [draw_pack(d) for d in draws[-15:]],
     "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
     "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
+    "planP": ({"trio": _z_trio, "nums": _z_nums, "lad": P_LAD, "entry": P_ENTRY,
+               "mult": P_MULT, "stat": _p_stat, "status": _p_status, "log": _p_log,
+               "compare": _p_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
     "planZ": ({"trio": _z_trio, "nums": _z_nums, "lad": Z_LAD, "entry": Z_ENTRY,
                "mult": Z_MULT, "stat": _z_stat, "status": _z_status, "log": _z_log,
                "compare": _z_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
@@ -490,6 +570,15 @@ HTML = r"""<!DOCTYPE html>
     <div id="zLadder" style="margin-top:12px"></div>
     <div id="zLedger" style="margin-top:12px"></div>
     <div class="legend" id="zNote"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>平三肖方案 <span class="muted" style="font-weight:400">3 个生肖在 7 个开奖号里全部出现才中 · 1:10 · 每中约 +500 元</span></h2>
+    <div class="muted" id="pNow" style="margin-bottom:8px"></div>
+    <div id="pPicks" class="muted"></div>
+    <div id="pLadder" style="margin-top:12px"></div>
+    <div id="pLedger" style="margin-top:12px"></div>
+    <div class="legend" id="pNote"></div>
   </div>
 
   <div class="card login" style="margin-top:14px">
@@ -877,6 +966,61 @@ function renderPlan(elId,p,label){
   c+='</table>';
   c+='<div class="legend" style="margin-top:10px">说明：三肖中特覆盖 13 个号，保本命中率 27.66%；样本实测 32.2%（约 +1.5σ），超出部分可能就是运气，需继续观察。</div>';
   document.getElementById('zNote').innerHTML=c;
+})();
+
+// ---- 平三肖方案 ----
+(function(){
+  var p=G.planP; if(!p)return;
+  var st=p.status, s=p.stat;
+  var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
+  var nl=document.getElementById('pNow');
+  if(st.mode==='bet'){
+    nl.innerHTML='现在：已买入 第 '+st.level+' 期 '+st.stake+' 元 · 待开奖（本轮已亏 '+st.cycle_loss+' 元）';
+  }else if(st.misses>=st.need){
+    nl.innerHTML='<b style="color:#d9a441">现在：可以买入 '+p.lad[0]+' 元 · 待开奖</b>';
+  }else{
+    nl.innerHTML='现在：不用买 —— 平三肖已连续没中 <b style="color:#d9a441">'+st.misses+'</b> 期（要满 '+st.need+' 期）';
+  }
+  document.getElementById('pPicks').innerHTML='本期三肖：<b style="color:#d9a441">'+p.trio.join(' / ')+'</b>（'+p.nums.length+' 个号）<div class="chips" style="margin-top:6px">'+
+    p.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+  var cum=0, first=p.entry+1;
+  var t='<table><tr><th>期数</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
+  p.lad.forEach(function(v,i){
+    var gain=Math.round(v*p.mult), net=gain-cum;
+    t+='<tr><td class="num">第 '+(i+first)+' 期</td><td class="num">'+v+'</td><td class="num">'+cum+'</td><td class="num">'+gain+'</td><td class="num '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+net+'</td></tr>';
+    cum+=v;
+  });
+  document.getElementById('pLadder').innerHTML=t+'</table>';
+
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>平三肖</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
+  var _fire=(st.mode!=='bet'&&st.misses>=st.need);
+  var pst,amt,pres;
+  if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else if(_fire){ pst='买入（第 '+(p.entry+1)+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+  L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
+     '</td><td style="color:#d9a441">待开</td><td>'+p.trio.join('/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+  p.log.slice().reverse().forEach(function(r){
+    var lv=r.level?('第 '+r.level+' 期'):'观察';
+    var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
+      :'<span class="muted">不买</span>';
+    L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
+       '<td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+       '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
+  });
+  document.getElementById('pLedger').innerHTML=L+'</table>';
+
+  var c='<div class="legend" style="margin-top:12px">回测 '+s.days+' 天：进场 '+s.entries+' 次 ｜ 下注 '+s.bets+' 期 ｜ 命中率 '+s.rate+
+    '%（保本 9.09%）｜ 盈亏 '+(s.profit>=0?'+':'')+s.profit+' 元（年 '+(s.annual>=0?'+':'')+s.annual+'）｜ 最大回撤 '+s.drawdown+' ｜ 止损 '+s.stops+' 次</div>';
+  c+='<div class="legend" style="margin-top:10px">几期后进场对比（同一阶梯，当前用 '+p.entry+' 期）：</div><table><tr><th>连黑几期进场</th><th>进场次数</th><th>命中率</th><th>盈亏</th><th>年化</th><th>最大回撤</th></tr>';
+  p.compare.forEach(function(r){
+    c+='<tr'+(r.n===p.entry?' style="background:#20242e"':'')+'><td class="num">'+r.n+' 期</td><td class="num">'+r.entries+
+       '</td><td class="num">'+r.rate+'%</td><td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+
+       '</td><td class="num">'+(r.annual>=0?'+':'')+r.annual+'</td><td class="num">'+r.drawdown+'</td></tr>';
+  });
+  c+='</table>';
+  c+='<div class="legend" style="margin-top:10px">说明：平三肖命中率实测 9.61%，与理论 9.59% 基本一致；按 1:10（中奖净赚 10×注额）保本线 9.09%，所以样本内是薄利，靠的是低波动而非预测。</div>';
+  document.getElementById('pNote').innerHTML=c;
 })();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
