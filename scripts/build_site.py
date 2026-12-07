@@ -694,19 +694,17 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   item('进场 / 止损',s.entries+' / '+s.stops,'止损一次亏 '+stopAmt+' 元');
   item('最大回撤',s.drawdown+' 元','最长连黑 '+s.max_streak+' 期');
   var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
-  if(st.mode==='bet'){
-    L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
-       '</td><td style="color:#d9a441">待开奖</td><td>第 '+st.level+' 期</td><td class="num">'+st.stake+
-       '</td><td style="color:#d9a441">待开奖</td></tr>';
-  }else if(st.misses>=st.need&&st.misses20>=st.need20){
-    L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
-       '</td><td style="color:#d9a441">待开奖</td><td>买入（第 '+(p.entry+1)+' 期）</td><td class="num">'+p.lad[0]+
-       '</td><td style="color:#d9a441">待开奖</td></tr>';
-  }
+  var _fire=(st.mode!=='bet'&&st.misses>=st.need&&st.misses20>=st.need20);
+  var pst,amt,pres;
+  if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else if(_fire){ pst='买入（第 '+(p.entry+1)+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+  L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
+     '</td><td style="color:#d9a441">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
   p.log.slice().reverse().forEach(function(r){
     var lv=r.level?('第 '+r.level+' 期'):'观察';
     var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
-      :(r.fire?'<span style="color:#d9a441;font-weight:600">让买入 '+p.lad[0]+' 元</span>':'<span class="muted">不买</span>');
+      :(r.fire?'<span style="color:#d9a441;font-weight:600">买入 '+p.lad[0]+' 元</span>':'<span class="muted">不买</span>');
     L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td><td>'+lv+
        '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
   });
