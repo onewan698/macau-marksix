@@ -565,20 +565,14 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="card" style="margin-top:14px">
     <h2>三肖方案 · 中特 <span class="muted" style="font-weight:400">当年肖三连 13 个号 · 每中约 +500 元</span></h2>
-    <div class="muted" id="zNow" style="margin-bottom:8px"></div>
     <div id="zPicks" class="muted"></div>
-    <div id="zLadder" style="margin-top:12px"></div>
     <div id="zLedger" style="margin-top:12px"></div>
-    <div class="legend" id="zNote"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
     <h2>平三肖方案 <span class="muted" style="font-weight:400">3 个生肖在 7 个开奖号里全部出现才中 · 1:10 · 每中约 +500 元</span></h2>
-    <div class="muted" id="pNow" style="margin-bottom:8px"></div>
     <div id="pPicks" class="muted"></div>
-    <div id="pLadder" style="margin-top:12px"></div>
     <div id="pLedger" style="margin-top:12px"></div>
-    <div class="legend" id="pNote"></div>
   </div>
 
   <div class="card login" style="margin-top:14px">
@@ -916,27 +910,9 @@ function renderPlan(elId,p,label){
 // ---- 三肖方案（中特）----
 (function(){
   var p=G.planZ; if(!p)return;
-  var st=p.status, s=p.stat;
-  var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
-  var nl=document.getElementById('zNow');
-  if(st.mode==='bet'){
-    nl.innerHTML='现在：已买入 第 '+st.level+' 期 '+st.stake+' 元 · 待开奖（本轮已亏 '+st.cycle_loss+' 元）';
-  }else if(st.misses>=st.need){
-    nl.innerHTML='<b style="color:#d9a441">现在：可以买入 '+p.lad[0]+' 元 · 待开奖</b>';
-  }else{
-    nl.innerHTML='现在：不用买 —— 三肖已连续没中 <b style="color:#d9a441">'+st.misses+'</b> 期（要满 '+st.need+' 期）';
-  }
+  var st=p.status;
   document.getElementById('zPicks').innerHTML='本期三肖：<b style="color:#d9a441">'+p.trio.join(' / ')+'</b>（'+p.nums.length+' 个号）<div class="chips" style="margin-top:6px">'+
     p.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
-  var cum=0, first=p.entry+1;
-  var t='<table><tr><th>期数</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
-  p.lad.forEach(function(v,i){
-    var gain=Math.round(v*p.mult), net=gain-cum;
-    t+='<tr><td class="num">第 '+(i+first)+' 期</td><td class="num">'+v+'</td><td class="num">'+cum+'</td><td class="num">'+gain+'</td><td class="num '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+net+'</td></tr>';
-    cum+=v;
-  });
-  document.getElementById('zLadder').innerHTML=t+'</table>';
-
   var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need);
   var pst,amt,pres;
@@ -954,45 +930,15 @@ function renderPlan(elId,p,label){
        '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
   });
   document.getElementById('zLedger').innerHTML=L+'</table>';
-
-  var c='<div class="legend" style="margin-top:12px">回测 '+s.days+' 天：进场 '+s.entries+' 次 ｜ 下注 '+s.bets+' 期 ｜ 命中率 '+s.rate+
-    '% ｜ 盈亏 '+(s.profit>=0?'+':'')+s.profit+' 元（年 '+(s.annual>=0?'+':'')+s.annual+'）｜ 最大回撤 '+s.drawdown+' ｜ 止损 '+s.stops+' 次</div>';
-  c+='<div class="legend" style="margin-top:10px">几期后进场对比（同一阶梯，当前用 '+p.entry+' 期）：</div><table><tr><th>连黑几期进场</th><th>进场次数</th><th>命中率</th><th>盈亏</th><th>年化</th><th>最大回撤</th></tr>';
-  p.compare.forEach(function(r){
-    c+='<tr'+(r.n===p.entry?' style="background:#20242e"':'')+'><td class="num">'+r.n+' 期</td><td class="num">'+r.entries+
-       '</td><td class="num">'+r.rate+'%</td><td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+
-       '</td><td class="num">'+(r.annual>=0?'+':'')+r.annual+'</td><td class="num">'+r.drawdown+'</td></tr>';
-  });
-  c+='</table>';
-  c+='<div class="legend" style="margin-top:10px">说明：三肖中特覆盖 13 个号，保本命中率 27.66%；样本实测 32.2%（约 +1.5σ），超出部分可能就是运气，需继续观察。</div>';
-  document.getElementById('zNote').innerHTML=c;
 })();
 
 // ---- 平三肖方案 ----
 (function(){
   var p=G.planP; if(!p)return;
-  var st=p.status, s=p.stat;
-  var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
-  var nl=document.getElementById('pNow');
-  if(st.mode==='bet'){
-    nl.innerHTML='现在：已买入 第 '+st.level+' 期 '+st.stake+' 元 · 待开奖（本轮已亏 '+st.cycle_loss+' 元）';
-  }else if(st.misses>=st.need){
-    nl.innerHTML='<b style="color:#d9a441">现在：可以买入 '+p.lad[0]+' 元 · 待开奖</b>';
-  }else{
-    nl.innerHTML='现在：不用买 —— 平三肖已连续没中 <b style="color:#d9a441">'+st.misses+'</b> 期（要满 '+st.need+' 期）';
-  }
+  var st=p.status;
   document.getElementById('pPicks').innerHTML='本期三肖：<b style="color:#d9a441">'+p.trio.join(' / ')+'</b>（'+p.nums.length+' 个号）<div class="chips" style="margin-top:6px">'+
     p.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
-  var cum=0, first=p.entry+1;
-  var t='<table><tr><th>期数</th><th>注额</th><th>此前累计亏</th><th>中则净赚</th><th>中后净利</th></tr>';
-  p.lad.forEach(function(v,i){
-    var gain=Math.round(v*p.mult), net=gain-cum;
-    t+='<tr><td class="num">第 '+(i+first)+' 期</td><td class="num">'+v+'</td><td class="num">'+cum+'</td><td class="num">'+gain+'</td><td class="num '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+net+'</td></tr>';
-    cum+=v;
-  });
-  document.getElementById('pLadder').innerHTML=t+'</table>';
-
-  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>平三肖</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need);
   var pst,amt,pres;
   if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
@@ -1009,18 +955,6 @@ function renderPlan(elId,p,label){
        '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
   });
   document.getElementById('pLedger').innerHTML=L+'</table>';
-
-  var c='<div class="legend" style="margin-top:12px">回测 '+s.days+' 天：进场 '+s.entries+' 次 ｜ 下注 '+s.bets+' 期 ｜ 命中率 '+s.rate+
-    '%（保本 9.09%）｜ 盈亏 '+(s.profit>=0?'+':'')+s.profit+' 元（年 '+(s.annual>=0?'+':'')+s.annual+'）｜ 最大回撤 '+s.drawdown+' ｜ 止损 '+s.stops+' 次</div>';
-  c+='<div class="legend" style="margin-top:10px">几期后进场对比（同一阶梯，当前用 '+p.entry+' 期）：</div><table><tr><th>连黑几期进场</th><th>进场次数</th><th>命中率</th><th>盈亏</th><th>年化</th><th>最大回撤</th></tr>';
-  p.compare.forEach(function(r){
-    c+='<tr'+(r.n===p.entry?' style="background:#20242e"':'')+'><td class="num">'+r.n+' 期</td><td class="num">'+r.entries+
-       '</td><td class="num">'+r.rate+'%</td><td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+
-       '</td><td class="num">'+(r.annual>=0?'+':'')+r.annual+'</td><td class="num">'+r.drawdown+'</td></tr>';
-  });
-  c+='</table>';
-  c+='<div class="legend" style="margin-top:10px">说明：平三肖命中率实测 9.61%，与理论 9.59% 基本一致；按 1:10（中奖净赚 10×注额）保本线 9.09%，所以样本内是薄利，靠的是低波动而非预测。</div>';
-  document.getElementById('pNote').innerHTML=c;
 })();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
