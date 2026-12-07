@@ -545,32 +545,28 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>实票跟踪 · 10 号方案 <span class="muted" style="font-weight:400">每期买不买、买多少</span></h2>
-    <div class="muted" id="planNowLine" style="margin-bottom:8px"></div>
+    <h2>实票跟踪 · 10 号方案</h2>
     <div id="planLedger" style="margin-top:6px"></div>
-    <div class="legend" id="planNote"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>10 号方案：10 连黑 3 期 + 20 连黑 1 期后进场（每中一次净赚约 520 元）</h2>
-    <div class="legend" style="margin-bottom:10px">只买「日干五行相生」的 10 个号，押 1 赔 47（中奖净赚 3.7×注额）；同时满足 10 号连黑 3 期、20 号（策略10+随机10）连黑 1 期后，第 4 期 140 元进场 → 180 → 230 → 290 → 370，中一次回观察；第 8 期仍未中即止损（本轮亏 1,210 元）。</div>
+    <h2>10 号方案</h2>
     <div id="plan10"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>B 组方案：20 个号（策略10 + 随机10）</h2>
-    <div class="legend" style="margin-bottom:10px">20 号连黑 3 期后第 4 期进场：400 → 700 → 1220 → 2120 → 3690 元，中一次净赚约 540 元即回观察；第 8 期仍未中则止损（本轮亏 8,130 元）。</div>
+    <h2>B 组方案</h2>
     <div id="planB"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三肖方案 · 中特 <span class="muted" style="font-weight:400">当年肖三连 13 个号 · 每中约 +500 元</span></h2>
+    <h2>三肖方案</h2>
     <div id="zPicks" class="muted"></div>
     <div id="zLedger" style="margin-top:12px"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>平三肖方案 <span class="muted" style="font-weight:400">3 个生肖在 7 个开奖号里全部出现才中 · 1:10 · 每中约 +500 元</span></h2>
+    <h2>平三肖方案</h2>
     <div id="pPicks" class="muted"></div>
     <div id="pLedger" style="margin-top:12px"></div>
   </div>
@@ -702,11 +698,6 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   var p=G.plan10; if(!p)return;
   var st=p.status;
   var stopAmt=p.lad.reduce(function(a,b){return a+b;},0);
-  var nl=document.getElementById('planNowLine');
-  if(st.mode==='bet'){nl.innerHTML='现在：已买入 第 '+st.level+' 期 '+st.stake+' 元，待开奖';}
-  else if(st.misses>=st.need&&st.misses20>=st.need20){nl.innerHTML='<b style="color:#d9a441">现在：可以买入 '+p.lad[0]+' 元（待开奖）</b>';}
-  else{nl.innerHTML='现在：不用买 —— 10 号策略已连续没中 <b style="color:#d9a441">'+st.misses+'</b> 期（要满 '+st.need+' 期）'+
-    (st.need20>0?('，20 号已连黑 '+st.misses20+' 期'):'');}
   var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>10 号策略</th><th>当时状态</th><th>买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need&&st.misses20>=st.need20);
   var pst,amt,pres;
@@ -724,9 +715,6 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
        '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
   });
   document.getElementById('planLedger').innerHTML=L+'</table>';
-  document.getElementById('planNote').innerHTML='买什么号：每晚看上面「10 号方案」卡片里的 10 个参考号（每号押注额÷10）。'+
-    '连黑 3 期 + 上一期 20 个号没中 → 第 4 期 '+p.lad[0]+' 元买进，没中就按 '+p.lad.join(' → ')+
-    ' 递增；中一次即停；第 8 期仍未中止损（亏 '+stopAmt+' 元），止损后条件若仍满足，下一期立刻重新从 '+p.lad[0]+' 开始。';
 })();
 
 // ---- 庄家心理学 ----
