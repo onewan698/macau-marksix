@@ -560,13 +560,13 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三肖方案</h2>
+    <h2>三肖中特方案</h2>
     <div id="zPicks" class="muted"></div>
     <div id="zLedger" style="margin-top:12px"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>平三肖方案</h2>
+    <h2>三肖连（三连肖）方案</h2>
     <div id="pPicks" class="muted"></div>
     <div id="pLedger" style="margin-top:12px"></div>
   </div>
