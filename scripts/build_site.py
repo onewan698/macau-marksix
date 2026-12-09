@@ -162,7 +162,7 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
 # ---- 三肖方案（三肖中特：当年肖三连 13 个号，每中约 +500）----
 ORD = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
 ZIDX = {z: i for i, z in enumerate(ORD)}
-Z_LAD = [190, 260, 360, 500, 690]
+Z_LAD = [195, 273, 377, 520, 715]   # 13 个号 × 每号注额(15/21/29/40/55)
 Z_ENTRY = 4
 Z_MULT = 47.0 / 13 - 1
 _ZCNY = [("2024-02-10", "龙"), ("2025-01-29", "蛇"), ("2026-02-17", "马"),
@@ -493,6 +493,10 @@ HTML = r"""<!DOCTYPE html>
   .balls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .ball{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px}
   .ball.sm{width:26px;height:26px;font-size:12px}
+    .ballwrap{display:inline-flex;flex-direction:column;align-items:center;gap:3px;margin-right:6px}
+    .ballwrap .zod{font-size:11px;color:#8a94a8;line-height:1}
+    .ballwrap.sm{gap:2px;margin-right:4px}
+    .ballwrap.sm .zod{font-size:10px}
   .r{background:var(--red)}.b{background:var(--blue)}.g{background:var(--green)}
   .kpi{display:flex;gap:22px;flex-wrap:wrap;margin-top:6px}
   .kpi div{font-size:13px;color:var(--dim)}
@@ -674,7 +678,7 @@ document.getElementById('sample').textContent=G.n+' 期（'+G.range[0]+' ~ '+G.r
 var L=G.latest;
 document.getElementById('latest').innerHTML=
   '<div class="muted">第 '+L.e+' 期 · '+L.d+' · 每天 21:32 开奖</div>'+
-  '<div class="balls" style="margin-top:8px">'+L.n.map(function(x,i){return ball(x,L.c[i]);}).join(' ')+'</div>'+
+  '<div class="balls" style="margin-top:8px">'+L.n.map(function(x,i){return '<span class="ballwrap">'+ball(x,L.c[i])+'<span class="zod">'+(L.z[i]||'')+'</span></span>';}).join('')+'</div>'+
   '<div class="balls" style="margin-top:10px"><span class="muted" style="margin-right:6px">特码</span>'+
   ball(L.s,L.sc)+'<span class="muted">'+L.sc+' · '+L.sz+'</span></div>'+
   '<div class="muted" style="margin-top:10px">最近 15 期特码走势：'+G.recent15.map(function(d){return pad2(d.s);}).join(' → ')+'</div>';
@@ -832,7 +836,7 @@ function renderMember(D){
   var tb='<table><tr><th>期号</th><th>日期</th><th>开奖号</th><th>特码</th></tr>';
   rows.forEach(function(r){
     tb+='<tr><td class="num">'+r.e+'</td><td class="num">'+r.d+'</td><td><span class="balls">'+
-        r.n.map(function(x,i){return ball(x,r.c[i],1);}).join('')+'</span></td><td>'+ball(r.s,r.sc,1)+' <span class="muted">'+r.sc+' '+r.sz+'</span></td></tr>';
+        r.n.map(function(x,i){return '<span class="ballwrap sm">'+ball(x,r.c[i],1)+'<span class="zod">'+(r.z[i]||'')+'</span></span>';}).join('')+'</span></td><td>'+ball(r.s,r.sc,1)+' <span class="muted">'+r.sc+' '+r.sz+'</span></td></tr>';
   });
   document.getElementById('tbl').innerHTML=tb+'</table>';
 }
