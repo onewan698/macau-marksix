@@ -973,6 +973,34 @@ HTML = r"""<!DOCTYPE html>
         transition:opacity .3s, transform .3s;z-index:50;backdrop-filter:blur(6px)}
   #toTop.show{opacity:1;pointer-events:auto}
   #toTop:hover{transform:translateY(-2px)}
+
+  /* ---- 移动端适配 ---- */
+  html,body{max-width:100%;overflow-x:hidden}
+  .tblWrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+  @media (max-width: 640px){
+    .wrap{padding:12px 10px 36px}
+    header h1{font-size:22px}
+    header .sub{font-size:11px;line-height:1.5}
+    .card{padding:14px 12px;border-radius:14px}
+    .card h2{font-size:14px;line-height:1.45;flex-wrap:wrap}
+    .card h2 .foldTip{display:block;width:100%;margin-left:0;font-size:11px}
+    .legend,.muted{font-size:11px;line-height:1.5}
+    .chips{gap:5px}
+    .chip{font-size:12px;padding:2px 8px}
+    .ball{width:32px;height:32px;font-size:13px}
+    .ball.sm{width:24px;height:24px;font-size:11px}
+    .kpi{gap:14px}
+    .kpi b{font-size:16px}
+    table{font-size:12px;min-width:520px}
+    th,td{padding:7px 6px;white-space:nowrap}
+    .grid{gap:10px;margin-top:10px}
+    .card[style*="margin-top:14px"]{margin-top:10px !important}
+    #toTop{right:12px;bottom:14px;width:40px;height:40px;font-size:16px}
+  }
+  @media (max-width: 380px){
+    table{min-width:460px;font-size:11px}
+    .card h2{font-size:13px}
+  }
 </style>
 </head>
 <body>
