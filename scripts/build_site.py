@@ -824,9 +824,10 @@ try:
 except Exception:
     _p4x = None
 
-# ---- 复式三肖（选4肖买4组三肖，每期20元）----
-P3F_ENTRY = 12
-P3F_TOTAL = 20
+# ---- 复式三肖（选4肖买4组三肖；20 元起、每期 +20，连黑 10 期进场）----
+P3F_ENTRY = 10
+P3F_BASE = 20
+P3F_STEP = 20
 P3F_ODDS = 10
 _P3F = [("鼠", "虎", "蛇", "鸡"), ("鼠", "虎", "蛇", "猴"), ("牛", "蛇", "马", "羊")]
 _p3f = None
@@ -836,16 +837,21 @@ try:
     _d7 = [d["openTime"][:10] for d in draws[30:]]
     _e7 = [d["expect"] for d in draws[30:]]
     _s7 = [d["special"] for d in draws[30:]]
-    _EACH7 = P3F_TOTAL // 4
+
+    def _cost3(lv):
+        return P3F_BASE + P3F_STEP * lv
+
+    def _hitn3(trio, z):
+        return sum(1 for _x in itertools.combinations(trio, 3) if set(_x) <= z)
 
     def _sim3f(trio, entry):
         _s = set(trio)
-        _t3 = list(itertools.combinations(trio, 3))
         _lvl = None
         _prev = 0
         _bank = 0.0
         _bets = _wins = _ent = 0
         _peak = _dd = 0.0
+        _mx = 0
         for _i in range(len(_zs7)):
             _z = _zs7[_i]
             _h = len(_s & _z) >= 3
@@ -853,19 +859,22 @@ try:
                 _lvl = 0
                 _ent += 1
             if _lvl is not None:
+                _cost = _cost3(_lvl)
+                _per = _cost // 4
+                _mx = max(_mx, _cost)
                 _bets += 1
-                _cost = 4 * _EACH7
                 if _h:
+                    _bank += P3F_ODDS * _per * _hitn3(trio, _z) - _cost
                     _wins += 1
-                    _n = sum(1 for _x in _t3 if set(_x) <= _z)
-                    _bank += P3F_ODDS * _EACH7 * _n - _cost
                     _lvl = None
                 else:
                     _bank -= _cost
+                    _lvl += 1
             _prev = 0 if _h else _prev + 1
             _peak = max(_peak, _bank)
             _dd = max(_dd, _peak - _bank)
-        return {"bank": round(_bank), "bets": _bets, "wins": _wins, "dd": round(_dd), "ent": _ent}
+        return {"bank": round(_bank), "bets": _bets, "wins": _wins,
+                "dd": round(_dd), "ent": _ent, "maxstake": _mx}
 
     _rows7 = []
     for _t7 in _P3F:
@@ -891,31 +900,24 @@ try:
             _h = _hits7[_i]
             if _lvl is None and _prev >= P3F_ENTRY:
                 _lvl = 0
-            _st = (4 * _EACH7) if _lvl is not None else 0
+            _cost = _cost3(_lvl) if _lvl is not None else 0
             _pnl = 0
             if _lvl is not None:
-                if _h:
-                    _n = sum(1 for _x in itertools.combinations(_t7, 3) if set(_x) <= _z)
-                    _pnl = P3F_ODDS * _EACH7 * _n - _st
-                else:
-                    _pnl = -_st
+                _pnl = (P3F_ODDS * (_cost // 4) * _hitn3(_t7, _z) - _cost) if _h else -_cost
             _fire = (_lvl is None and _prev >= P3F_ENTRY)
             _log7.append({"d": _d7[_i], "e": _e7[_i], "s": _s7[_i], "hit": _h,
-                          "level": (1 if _lvl is not None else None), "stake": _st,
-                          "pnl": _pnl, "fire": _fire})
-            if _lvl is not None and _h:
-                _lvl = None
+                          "lv": (_lvl + 1) if _lvl is not None else None,
+                          "stake": _cost, "pnl": _pnl, "fire": _fire})
+            if _lvl is not None:
+                _lvl = None if _h else _lvl + 1
             _prev = 0 if _h else _prev + 1
-        _sweep7 = []
-        for _en in (0, 4, 8, 12, 16, 20):
-            _r = _sim3f(_t7, _en)
-            _sweep7.append({"e": _en, "bank": _r["bank"], "dd": _r["dd"], "bets": _r["bets"]})
         _rows7.append({"trio": "/".join(_t7),
                        "nums": [x for x in range(1, 50)
                                 if ORD[(_yi7 - (x - 1)) % 12] in _set7],
-                       "cur": _cur7, "maxk": _mx7, "log": _log7[-20:], "sweep": _sweep7,
+                       "cur": _cur7, "maxk": _mx7, "log": _log7[-20:],
                        "stat": _sim3f(_t7, P3F_ENTRY)})
-    _p3f = {"entry": P3F_ENTRY, "total": P3F_TOTAL, "odds": P3F_ODDS, "each": _EACH7, "rows": _rows7}
+    _p3f = {"entry": P3F_ENTRY, "base": P3F_BASE, "step": P3F_STEP,
+            "odds": P3F_ODDS, "rows": _rows7}
 except Exception:
     _p3f = None
 
@@ -1884,31 +1886,41 @@ renderPlan('planB',G.planB,'20 号');
   else { wrap.innerHTML += html; }
 })();
 
-// ---- 复式三肖 3 张卡 ----
+// ---- 复式三肖 3 张卡（递增注额）----
 (function(){
   var z=G.p3f; if(!z) return;
   var wrap=document.getElementById('planArea'); if(!wrap) return;
   var html='';
   z.rows.forEach(function(r,idx){
-    var bet = r.cur >= z.entry;
-    var nowTxt = bet
-      ? '<b style="color:#d9a441">可以买：下一期 '+z.total+' 元（4 组三肖 × '+z.each+' 元）</b>'
-      : '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）｜最长连黑 '+r.maxk+' 期';
-    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP3F"':'')+' data-has="'+(bet?1:0)+'" style="margin-top:14px">'+
+    var last = r.log.length ? r.log[r.log.length-1] : null;
+    var betting = !!(last && last.lv && !last.hit);
+    var fire = r.cur >= z.entry;
+    var nextCost = betting ? (z.base + z.step * last.lv) : z.base;
+    var has = (betting || fire) ? 1 : 0;
+    var nowTxt;
+    if(betting){
+      nowTxt = '<b style="color:#d9a441">下注中 · 第 '+(last.lv+1)+' 期 '+nextCost+' 元（每注 '+(nextCost/4)+' 元 × 4 组）</b>';
+    } else if(fire){
+      nowTxt = '<b style="color:#d9a441">可以买：下一期 '+z.base+' 元（连黑已满 '+z.entry+' 期）</b>';
+    } else {
+      nowTxt = '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）｜最长连黑 '+r.maxk+' 期';
+    }
+    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP3F"':'')+' data-has="'+has+'" style="margin-top:14px">'+
       '<h2>复式三肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">每期 '+z.total+' 元（4 组三肖 × '+z.each+' 元），1 赔 '+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+ (r.stat.bank>=0?'+':'') + r.stat.bank +' 元 / 回撤 '+ r.stat.dd +' / 下注 '+ r.stat.bets +' 期</div>'+
+      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元（4 组三肖均分），1 赔 '+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单期 '+r.stat.maxstake+'</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期四肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
     var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>四肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
     var pst, amt, pres;
-    if(bet){ pst='买入'; amt=z.total; pres='<span style="color:#d9a441">待开奖</span>'; }
+    if(betting){ pst='第 '+(last.lv+1)+' 期'; amt=nextCost; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else if(fire){ pst='买入（第 1 期）'; amt=z.base; pres='<span style="color:#d9a441">待开奖</span>'; }
     else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
     L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
        '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
     r.log.slice().reverse().forEach(function(x){
-      var lv = x.level ? '买入' : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
-      var res = x.level ? (x.hit ? '<span class="pos">命中 '+(x.pnl>=0?'+':'')+x.pnl+'</span>' : '<span class="neg">没中 −'+x.stake+'</span>') : '<span class="muted">不买</span>';
+      var lv = x.lv ? ('第 '+x.lv+' 期') : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
+      var res = x.lv ? (x.hit ? '<span class="pos">命中 '+x.pnl+'</span>' : '<span class="neg">没中 −'+x.stake+'</span>') : '<span class="muted">不买</span>';
       L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
          '<td>'+(x.hit?'<span class="pos">≥3肖</span>':'<span class="neg">不足3肖</span>')+'</td><td>'+lv+
          '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
