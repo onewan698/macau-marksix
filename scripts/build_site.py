@@ -1072,21 +1072,12 @@ HTML = r"""<!DOCTYPE html>
     <div class="sub">非官方第三方开奖记录 + 统计分析 + 策略回测 ｜ 样本 <span id="sample"></span></div>
   </header>
 
-  <div class="grid">
-    <div class="card">
-      <h2>最新开奖</h2>
-      <div id="latest"></div>
-      <h2 style="margin-top:16px">下一期参考（纯统计娱乐）</h2>
-      <div class="chips" id="pFlag"></div>
-      <div class="muted" style="margin-top:12px;border-top:1px dashed #262b36;padding-top:8px">⏱ 距下期开奖 · 每天 <b style="color:#d9a441">21:32:50</b> 本站自动刷新：<b id="cd" style="color:#d9a441">--:--:--</b></div>
-    </div>
-    <div class="card">
-      <h2>随机性体检（全样本）</h2>
-      <div class="kpi" id="kpis"></div>
-      <div class="legend" style="margin-top:12px" id="gapNote"></div>
-      <h2 style="margin-top:16px">特码波色 / 生肖分布</h2>
-      <div id="cz" class="muted"></div>
-    </div>
+    <div class="card" style="margin-top:14px">
+    <h2>最新开奖</h2>
+    <div id="latest"></div>
+    <div class="muted" style="margin-top:14px;border-top:1px dashed #262b36;padding-top:10px">下一期参考（纯统计娱乐）</div>
+    <div class="chips" id="pFlag" style="margin-top:6px"></div>
+    <div class="muted" style="margin-top:12px;border-top:1px dashed #262b36;padding-top:8px">⏱ 距下期开奖 · 每天 <b style="color:#d9a441">21:32:50</b> 本站自动刷新：<b id="cd" style="color:#d9a441">--:--:--</b></div>
   </div>
 
   <div class="card" style="margin-top:14px">
