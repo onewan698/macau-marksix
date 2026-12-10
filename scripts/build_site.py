@@ -165,6 +165,7 @@ ORD = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "�
 ZIDX = {z: i for i, z in enumerate(ORD)}
 Z_LAD = [195, 273, 377, 520, 715]   # 13 个号 × 每号注额(15/21/29/40/55)
 Z_ENTRY = 4
+Z_TRIO = ["蛇", "马", "狗"]
 Z_MULT = 47.0 / 13 - 1
 _ZCNY = [("2024-02-10", "龙"), ("2025-01-29", "蛇"), ("2026-02-17", "马"),
          ("2027-02-06", "羊"), ("2028-01-26", "猴"), ("2029-02-13", "鸡")]
@@ -196,10 +197,10 @@ def _sim_zodiac(entry, start=30):
     peak = dd = 0.0
     eq = []
     log = []
+    _zset = set(Z_TRIO)
     for i in range(start, len(draws)):
         ds = draws[i]["openTime"][:10]
-        trio = _trio_of(ds)
-        hit = draws[i]["special_zodiac"] in trio
+        hit = draws[i]["special_zodiac"] in _zset
         if lvl is None and prev >= entry:
             lvl = 0
             entries += 1
@@ -254,7 +255,7 @@ def _sim_zodiac(entry, start=30):
 
 # ---- 平三肖方案（3 生肖在 7 个开奖号里全部出现，1:10，每中约 +500）----
 P_LAD = [50, 60, 70, 80, 90]
-P_ENTRY = 6
+P_ENTRY = 15
 P_MULT = 10.0
 P_TRIO = ["蛇", "马", "狗"]
 
@@ -488,8 +489,8 @@ try:
                            "entries": _r["entries"], "rate": _r["rate"],
                            "drawdown": _r["drawdown"]})
     _z_stat, _z_status, _z_log = _sim_zodiac(Z_ENTRY)
-    _z_trio = _trio_of(_nd_date)
-    _z_nums = _zodiac_nums(_z_trio, _nd_date)
+    _z_trio = Z_TRIO
+    _z_nums = _zodiac_nums(Z_TRIO, _nd_date)
     _z_compare = []
     for _N in (1, 2, 4, 6):
         _r = _sim_zodiac(_N)[0]
@@ -700,15 +701,15 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三肖中特方案</h2>
-    <div id="zPicks" class="muted"></div>
-    <div id="zLedger" style="margin-top:12px"></div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
     <h2>三肖连（三连肖）方案</h2>
     <div id="pPicks" class="muted"></div>
     <div id="pLedger" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>三肖中特方案</h2>
+    <div id="zPicks" class="muted"></div>
+    <div id="zLedger" style="margin-top:12px"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -720,7 +721,7 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三中三 回测</h2>
+    <h2>三中三 回测（赔率 1:600）</h2>
     <div class="legend" id="szTop"></div>
     <div id="szProb" style="margin-top:10px"></div>
     <div class="legend" id="szEvNote" style="margin-top:12px"></div>
@@ -1130,7 +1131,7 @@ function renderPlan(elId,p,label){
 // ---- 三中三 ----
 (function(){
   var z=G.sz; if(!z)return;
-  document.getElementById('szTop').innerHTML='玩法：选 3 个号码，全部开出即中。样本 <b>'+z.n+'</b> 期。';
+  document.getElementById('szTop').innerHTML='玩法：选 3 个号码，全部开出即中；常见赔率 <b>1:600</b>。样本 <b>'+z.n+'</b> 期。';
   var t='<table><tr><th>统计口径</th><th>命中概率</th><th>平均几期一次</th><th>保本赔率</th><th>样本内期望命中</th></tr>';
   t+='<tr><td>含特码（7 个号里全中）</td><td class="num">'+z.p7+'%</td><td class="num">每 '+z.per7+' 期</td><td class="num">1:'+z.fair7+'</td><td class="num">'+z.exp7+' 次</td></tr>';
   t+='<tr><td>只算平码（6 个号里全中）</td><td class="num">'+z.p6+'%</td><td class="num">每 '+z.per6+' 期</td><td class="num">1:'+z.fair6+'</td><td class="num">'+z.exp6+' 次</td></tr>';
