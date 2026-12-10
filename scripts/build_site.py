@@ -63,16 +63,16 @@ if real and real.get("mode") == "watch":
                           "hit": _hit0, "bet": str(_d0) in _bet_dates})
 
 # ---- 实票方案：10 号（10 连黑 3 期 且 20 连黑 1 期 → 押第 4~8 期）----
+TRACK_START = '2026-12-10'
+
 T_LAD = [140, 180, 230, 290, 370]         # 10 号，每中净赚 ≈520
 T_ENTRY = 3                               # 10 号：连黑 3 期
 T_ENTRY20 = 1                             # 20 号：连黑 1 期（同时满足）
 B_LAD = [370, 645, 1120, 1950, 3395]      # B 组 20 号，每中净赚 ≈540
 B_ENTRY = 4                               # B 组：20 号连黑 3 期
 
-
 def _picks10(hist, date_):
     return set(int(x) for x in _STRAT_B(hist, date_))
-
 
 def _picks20(hist, date_):
     base = sorted(_picks10(hist, date_))
@@ -80,14 +80,15 @@ def _picks20(hist, date_):
     extra = rng.sample([x for x in range(1, 50) if x not in base], 20 - len(base))
     return set(base + extra)
 
-
-def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
+def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, since=None):
     """观察期不买；10 号连黑 entry10 期且 20 号连黑 entry20 期后进场；中一次回观察；末档未中止损。"""
     bank = 0.0
     lvl = None
     s10 = s20 = mx = 0
     p10 = p20 = 0
     hits = bets = entries = stops = 0
+    s_bets = s_ent = s_hits = 0
+    s_pnl = 0.0
     peak = dd = 0.0
     eq = []
     log = []
@@ -101,6 +102,8 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
         if lvl is None and p10 >= entry10 and p20 >= entry20:
             lvl = 0
             entries += 1
+            if since and str(d) >= since:
+                s_ent += 1
         lv_disp = None
         s = 0
         pnl = 0
@@ -121,6 +124,11 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
                 if lvl >= len(lad):
                     stops += 1
                     lvl = None
+            if since and str(d) >= since:
+                s_bets += 1
+                s_pnl += pnl
+                if _hit:
+                    s_hits += 1
         s10 = 0 if h10 else s10 + 1
         s20 = 0 if h20 else s20 + 1
         _fire = (lv_disp is None and s10 >= entry10 and s20 >= entry20)
@@ -136,7 +144,8 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
     stat = {"days": n_days, "bets": bets, "entries": entries, "hits": hits,
             "rate": round(hits / bets * 100, 1) if bets else 0,
             "profit": round(bank), "annual": round(bank / n_days * 365),
-            "max_streak": mx, "drawdown": round(dd), "stops": stops}
+            "max_streak": mx, "drawdown": round(dd), "stops": stops,
+            "since": {"entries": s_ent, "bets": s_bets, "hits": s_hits, "pnl": round(s_pnl)}}
     if lvl is None:
         need10 = max(0, entry10 - s10)
         need20 = max(0, entry20 - s20)
@@ -160,7 +169,6 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
                   "stake": lad[lvl], "cycle_loss": sum(lad[:lvl]), "next_action": nxt}
     return stat, status, log[-20:]
 
-
 # ---- 三肖方案（三肖中特：当年肖三连 13 个号，每中约 +500）----
 ORD = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
 ZIDX = {z: i for i, z in enumerate(ORD)}
@@ -171,7 +179,6 @@ Z_MULT = 47.0 / 13 - 1
 _ZCNY = [("2024-02-10", "龙"), ("2025-01-29", "蛇"), ("2026-02-17", "马"),
          ("2027-02-06", "羊"), ("2028-01-26", "猴"), ("2029-02-13", "鸡")]
 
-
 def _yz_of(ds):
     z = _ZCNY[0][1]
     for d0, z0 in _ZCNY:
@@ -179,16 +186,13 @@ def _yz_of(ds):
             z = z0
     return z
 
-
 def _trio_of(ds):
     yi = ZIDX[_yz_of(ds)]
     return [ORD[yi], ORD[(yi - 1) % 12], ORD[(yi - 2) % 12]]
 
-
 def _zodiac_nums(trio, ds):
     yi = ZIDX[_yz_of(ds)]
     return [x for x in range(1, 50) if ORD[(yi - (x - 1)) % 12] in trio]
-
 
 def _sim_zodiac(entry, start=30):
     lvl = None
@@ -253,13 +257,11 @@ def _sim_zodiac(entry, start=30):
                   "cycle_loss": sum(Z_LAD[:lvl]), "next_action": nxt}
     return stat, status, log[-20:]
 
-
 # ---- 平三肖方案（3 生肖在 7 个开奖号里全部出现，1:10，每中约 +500）----
 P_LAD = [50, 60, 70, 80, 90]
 P_ENTRY = 30
 P_MULT = 10.0
 P_TRIO = ["蛇", "马", "狗"]
-
 
 def _sim_ping(entry, start=30):
     lvl = None
@@ -324,7 +326,6 @@ def _sim_ping(entry, start=30):
                   "cycle_loss": sum(P_LAD[:lvl]), "next_action": nxt}
     return stat, status, log[-20:]
 
-
 @lru_cache(maxsize=None)
 def _lian_prob(a, b, c):
     """三个生肖（各 a/b/c 个号）在 7 个开奖号里全部出现的概率"""
@@ -338,12 +339,10 @@ def _lian_prob(a, b, c):
                     good += _comb(a, i) * _comb(b, j) * _comb(c, k) * _comb(r, 7 - i - j - k)
     return good / tot
 
-
 # ---- 三连肖 220 组回测 ----
 ZL_LAD = [50, 55, 60, 65, 75]
 ZL_ENTRY = 6
 ZL_MULT = 10.0
-
 
 def _zl_rows():
     zsets = []
@@ -396,7 +395,6 @@ def _zl_rows():
         r["buy"] = r["theo"] > 9.09
     out.sort(key=lambda r: -r["profit"])
     return out
-
 
 _zl = None
 try:
@@ -617,10 +615,15 @@ try:
         _lvl = None
         _prev = 0
         _log4 = []
+        _s_ent = _s_bets = _s_hits = 0
+        _s_pnl = 0.0
         for _i4, _x in enumerate(_h4):
             _ent = _lvl is None and _prev >= 30
+            _in_since = _d4_date = draws[30 + _i4]["openTime"][:10] >= TRACK_START
             if _ent:
                 _lvl = 0
+                if _in_since:
+                    _s_ent += 1
             _lv_disp = None
             _st = 0
             if _lvl is not None:
@@ -632,6 +635,11 @@ try:
                     _lvl += 1
                     if _lvl >= 5:
                         _lvl = None
+                if _in_since:
+                    _s_bets += 1
+                    _s_pnl += (10 * _st) if _x else -_st
+                    if _x:
+                        _s_hits += 1
             _prev = 0 if _x else _prev + 1
             _d4 = draws[30 + _i4]
             _log4.append({"d": _d4["openTime"][:10], "e": _d4["expect"], "s": _d4["special"],
@@ -651,7 +659,8 @@ try:
         _p4rows.append({"trio": "/".join(_t4),
                         "nums": [x for x in range(1, 50)
                                  if ORD[(_yi4 - (x - 1)) % 12] in _set4],
-                        "cur": _cur4, "status": _st4, "log": _log4[-20:]})
+                        "cur": _cur4, "status": _st4, "log": _log4[-20:],
+                        "since": {"entries": _s_ent, "bets": _s_bets, "hits": _s_hits, "pnl": round(_s_pnl)}})
     _p4 = {"rows": _p4rows, "entry": 30, "lad": [50, 60, 70, 80, 90]}
 except Exception:
     _p4 = None
@@ -684,9 +693,14 @@ try:
         _lvl = None
         _prev = 0
         _log5 = []
+        _s_ent5 = _s_bets5 = _s_hits5 = 0
+        _s_pnl5 = 0.0
         for _i5, _x in enumerate(_h5):
+            _in_since5 = draws[30 + _i5]["openTime"][:10] >= TRACK_START
             if _lvl is None and _prev >= 4:
                 _lvl = 0
+                if _in_since5:
+                    _s_ent5 += 1
             _lv = None
             _st5 = 0
             if _lvl is not None:
@@ -698,6 +712,11 @@ try:
                     _lvl += 1
                     if _lvl >= 5:
                         _lvl = None
+                if _in_since5:
+                    _s_bets5 += 1
+                    _s_pnl5 += (round(_st5 * (47.0 / _cov5 - 1)) if _x else -_st5)
+                    if _x:
+                        _s_hits5 += 1
             _prev = 0 if _x else _prev + 1
             _d5 = draws[30 + _i5]
             _log5.append({"d": _d5["openTime"][:10], "e": _d5["expect"], "s": _d5["special"],
@@ -709,7 +728,8 @@ try:
                         "rate": round(100.0 * sum(_h5) / len(_h5), 2),
                         "be": round(100.0 * _cov5 / 47, 2),
                         "nums": [x for x in range(1, 50) if ORD[(_yi5 - (x - 1)) % 12] in _set5],
-                        "cur": _cur5, "log": _log5[-20:]})
+                        "cur": _cur5, "log": _log5[-20:],
+                        "since": {"entries": _s_ent5, "bets": _s_bets5, "hits": _s_hits5, "pnl": round(_s_pnl5)}})
     _z4 = {"rows": _z4rows, "entry": 4}
 except Exception:
     _z4 = None
@@ -728,8 +748,8 @@ try:
     _hist_next = [d for d in draws if d["openTime"][:10] < str(_nd)]
     _t_picks_next = sorted(_picks10(_hist_next, _nd))
     _b_picks_next = sorted(_picks20(_hist_next, _nd))
-    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4)
-    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1)
+    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START)
+    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1, since=TRACK_START)
     _last_ds = draws[-1]["openTime"][:10]
     _today_s = datetime.now().strftime("%Y-%m-%d")
     if _last_ds < _today_s:
@@ -760,7 +780,6 @@ try:
 except Exception as _e:
     _t_stat = _t_status = None
 
-
 # ---- 统计 ----
 freq = {i: 0 for i in range(1, 50)}
 sp_freq = {i: 0 for i in range(1, 50)}
@@ -786,9 +805,7 @@ chi2_sp = sum((sp_freq[i] - exp_sp) ** 2 / exp_sp for i in range(1, 50))
 p_sp = gammq(24.0, chi2_sp / 2)
 missing = [n - 1 - last[i] if last[i] >= 0 else n for i in range(1, 50)]
 
-
 # ---- 三肖下期参考（四种口径并列，纯统计娱乐）----
-
 
 dates = [d["openTime"][:10] for d in draws]
 gaps = []
@@ -821,7 +838,31 @@ def draw_pack(d):
             "s": d["special"], "sc": d["special_color"], "sz": d["special_zodiac"],
             "c": d["colors"], "z": d["zodiacs"]}
 
+_track_rows = []
+def _tk(name, sc):
+    if not sc:
+        return
+    _track_rows.append({"name": name, "entries": sc.get("entries", 0),
+                        "bets": sc.get("bets", 0), "hits": sc.get("hits", 0),
+                        "pnl": sc.get("pnl", 0)})
+if _t_stat and _t_stat.get("since"):
+    _tk("10 号特码方案", _t_stat["since"])
+if _b_stat and _b_stat.get("since"):
+    _tk("20 号特码方案", _b_stat["since"])
+if _p4:
+    for _r in _p4["rows"]:
+        _tk("三连肖 " + _r["trio"], _r.get("since"))
+if _z4:
+    for _r in _z4["rows"]:
+        _tk("三肖中特 " + _r["trio"], _r.get("since"))
+_track = {"start": TRACK_START, "rows": _track_rows,
+          "total": {"entries": sum(r["entries"] for r in _track_rows),
+                    "bets": sum(r["bets"] for r in _track_rows),
+                    "hits": sum(r["hits"] for r in _track_rows),
+                    "pnl": sum(r["pnl"] for r in _track_rows)}}
+
 guest = {
+    "track": _track,
     "updated": datetime.now().strftime("%Y-%m-%d %H:%M"),
     "n": n, "range": [dates[0], dates[-1]],
     "latest": draw_pack(draws[-1]),
@@ -842,7 +883,7 @@ guest = {
     "planZ": ({"trio": _z_trio, "nums": _z_nums, "lad": Z_LAD, "entry": Z_ENTRY,
                "mult": Z_MULT, "stat": _z_stat, "status": _z_status, "log": _z_log,
                "compare": _z_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
-    "planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": B_ENTRY, "entry20": 0, "mult": 1.35, "first": B_ENTRY + 1,
+"planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": B_ENTRY, "entry20": 0, "mult": 1.35, "first": B_ENTRY + 1,
                "next_date": _nd_date, "next_expect": _nd_expect,
                "stat": _b_stat, "status": _b_status, "log": _b_log} if _b_picks_next else None),
     "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20, "first": 4,
@@ -1069,6 +1110,13 @@ HTML = r"""<!DOCTYPE html>
 
   <div id="z4Wrap"></div>
 
+  <div class="card" style="margin-top:14px">
+    <h2>整站跟踪 · 自 2026-12-10 起严格按提示买卖</h2>
+    <div class="legend" id="tkSum"></div>
+    <div id="tkTable" style="margin-top:10px"></div>
+    <div class="legend" id="tkNote" style="margin-top:10px"></div>
+  </div>
+
 <script>
 // ---- 已删除区块的占位保护（找不到元素时返回哑对象，避免整页脚本中断）----
 (function(){
@@ -1082,7 +1130,6 @@ HTML = r"""<!DOCTYPE html>
     getContext:function(){return _ctx();},getBoundingClientRect:function(){return {width:0,height:0,left:0,top:0};}};}
   document.getElementById = function(id){ return _orig(id) || _dummy(); };
 })();
-
 
 var G = __GUEST__;
 var ENC = "__ENC__";
@@ -1367,8 +1414,6 @@ function renderPlan(elId,p,label){
 
 
 
-
-
 // ---- 三连肖 220 组 ----
 (function(){
   var z=G.zl; if(!z)return;
@@ -1391,7 +1436,6 @@ function renderPlan(elId,p,label){
   });
   document.getElementById('zlBuy').innerHTML=b+'</table>';
 })();
-
 
 
 // ---- 三连肖全部组合简易表 ----
@@ -1509,6 +1553,27 @@ function renderPlan(elId,p,label){
 })();
 renderPlan('planB',G.planB,'20 号');
 
+// ---- 整站跟踪 ----
+(function(){
+  var t=G.track; if(!t)return;
+  var tot=t.total;
+  var cls = tot.pnl>=0?'pos':'neg';
+  document.getElementById('tkSum').innerHTML='起点 '+t.start+' ｜ 已下注 <b>'+tot.bets+'</b> 期，进场 <b>'+tot.entries+
+    '</b> 轮，命中 <b>'+tot.hits+'</b> 次，累计盈亏 <b class="'+cls+'">'+(tot.pnl>=0?'+':'')+tot.pnl+' 元</b>';
+  var L='<table><tr><th>方案</th><th>进场轮数</th><th>下注期数</th><th>命中次数</th><th>盈亏</th></tr>';
+  t.rows.forEach(function(r){
+    L+='<tr><td>'+r.name+'</td><td class="num">'+r.entries+'</td><td class="num">'+r.bets+
+       '</td><td class="num">'+r.hits+'</td><td class="num '+(r.pnl>=0?'pos':'neg')+'">'+
+       (r.pnl>=0?'+':'')+r.pnl+'</td></tr>';
+  });
+  L+='<tr style="background:#20242e"><td><b>合计</b></td><td class="num"><b>'+tot.entries+'</b></td><td class="num"><b>'+
+     tot.bets+'</b></td><td class="num"><b>'+tot.hits+'</b></td><td class="num '+cls+'"><b>'+(tot.pnl>=0?'+':'')+tot.pnl+
+     '</b></td></tr>';
+  document.getElementById('tkTable').innerHTML=L+'</table>';
+  document.getElementById('tkNote').innerHTML='统计口径：每个方案都按卡片上写的规则执行（进场门槛、阶梯注额、止损），'+
+    '命中按各方案赔率折算净利；滚动更新，数据随每晚开奖自动追加。';
+})();
+
 // ---- 10号 / 20号 状态提示 ----
 (function(){
   function paint(id, p, is10){
@@ -1535,7 +1600,6 @@ renderPlan('planB',G.planB,'20 号');
   paint('pBStatus', G.planB, false);
 })();
 
-
 // ---- 20 号方案 明细 ----
 (function(){
   var p=G.planB; if(!p)return;
@@ -1558,7 +1622,6 @@ renderPlan('planB',G.planB,'20 号');
   });
   document.getElementById('planBLedger').innerHTML=L+'</table>';
 })();
-
 
 
 
