@@ -923,11 +923,32 @@ HTML = r"""<!DOCTYPE html>
   #wm{position:fixed;right:10px;bottom:8px;font-size:11px;color:#555d6d;pointer-events:none;z-index:99}
   #mask{position:fixed;inset:0;display:none}
 
-  /* ---- 方案卡片折叠（多米诺）---- */
-  .card h2{cursor:pointer}
-  .card h2 .foldTip{font-size:12px;font-weight:400;color:#8b93a1;margin-left:8px}
-  .card.collapsed table tr:nth-child(n+5){display:none}
-  .card.collapsed .foldHead{border-bottom:1px dashed #262b36;padding-bottom:6px;margin-bottom:2px}
+  /* ---- 方案卡片折叠（多米诺）+ 现代观感 ---- */
+  .card h2{cursor:pointer;font-size:16px;letter-spacing:.4px;display:flex;align-items:center;gap:6px;user-select:none}
+  .card h2 .foldTip{font-size:12px;font-weight:400;color:#8b93a1;margin-left:8px;transition:color .2s}
+  .card h2:hover .foldTip{color:#d9a441}
+  .tblWrap{overflow:hidden;transition:max-height .38s cubic-bezier(.33,1,.68,1);will-change:max-height}
+  @keyframes rowIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+  .card.open table tr:nth-child(n+5){animation:rowIn .3s ease both}
+  body{background:radial-gradient(900px 520px at 10% -10%, rgba(217,164,65,.10), transparent 62%),
+       radial-gradient(820px 520px at 95% -5%, rgba(74,144,217,.10), transparent 58%), #0d0f14;
+       font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;padding:18px 16px 44px}
+  header h1{font-size:28px;letter-spacing:.6px;background:linear-gradient(92deg,#f6d79a,#d9a441 55%,#b8791f);
+       -webkit-background-clip:text;background-clip:text;color:transparent}
+  .card{background:linear-gradient(180deg,rgba(30,34,44,.94),rgba(21,24,31,.94));
+       border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:20px;
+       box-shadow:0 12px 34px -20px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.035);
+       transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease}
+  .card:hover{transform:translateY(-1px);border-color:rgba(217,164,65,.24);
+       box-shadow:0 18px 44px -24px rgba(0,0,0,1)}
+  .chip{background:#20242e;border:1px solid rgba(255,255,255,.07);border-radius:999px;padding:3px 11px;
+       transition:transform .15s ease, background .15s ease}
+  .chip:hover{transform:translateY(-1px);background:#282d3a}
+  table{font-size:13.5px}
+  th,td{padding:9px 10px}
+  table tr:hover{background:rgba(255,255,255,.025)}
+  .pos{color:#4bd18b}.neg{color:#ef6a6a}
 </style>
 </head>
 <body>
@@ -1448,37 +1469,55 @@ function renderPV(){
   }).catch(function(){});
 }
 
-// ---- 方案卡片折叠：默认只露 3 天，点标题展开，展开新的自动收起上一个 ----
+// ---- 方案卡片折叠：默认露 3 天，点标题展开，带展开动画 ----
 (function(){
-  if(typeof document.querySelectorAll !== 'function' || typeof document.querySelector !== 'function') return;
-  function cards(){ return [].slice.call(document.querySelectorAll('.card')).filter(function(c){ return c.querySelector && c.querySelector('table'); }); }
-  function setState(c, open){
-    var t = c.querySelector ? c.querySelector('table') : null;
-    var n = t ? t.querySelectorAll('tr').length - 1 : 0;
-    c.classList.toggle('open', open);
-    c.classList.toggle('collapsed', !open);
-    var h = c.querySelector ? c.querySelector('h2') : null; if(!h) return;
-    var tip = h.querySelector('.foldTip');
-    if(!tip){ tip = document.createElement('span'); tip.className='foldTip'; h.appendChild(tip); }
-    tip.textContent = open ? '▴ 收起（共 '+n+' 期）' : '▾ 展开全部（共 '+n+' 期）';
-  }
-  function init(){
-    var list = cards();
+  try{
+    if(typeof document.querySelectorAll !== 'function' || typeof document.querySelector !== 'function') return;
+    function tables(){ return [].slice.call(document.querySelectorAll('.card')).filter(function(c){ return c.querySelector && c.querySelector('table'); }); }
+    function wrapTables(){
+      [].slice.call(document.querySelectorAll('.card table')).forEach(function(t){
+        if(t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('tblWrap')) return;
+        var w=document.createElement('div'); w.className='tblWrap';
+        t.parentNode.insertBefore(w,t); w.appendChild(t);
+      });
+    }
+    function rowsH(t,n){ var hs=t.querySelectorAll('tr'), h=0; for(var i=0;i<n&&i<hs.length;i++){ h+=hs[i].getBoundingClientRect().height||34; } return Math.round(h)+6; }
+    function setState(c,open,animate){
+      var t=c.querySelector?c.querySelector('table'):null;
+      c.classList.toggle('open',open); c.classList.toggle('collapsed',!open);
+      if(t){ var w=t.parentNode;
+        if(w && w.classList && w.classList.contains('tblWrap')){
+          if(!animate){ w.style.transition='none'; }
+          w.style.maxHeight = open ? (t.scrollHeight+8)+'px' : rowsH(t,4)+'px';
+          if(!animate){ setTimeout(function(){ w.style.transition=''; }, 40); }
+        }
+      }
+      var h=c.querySelector?c.querySelector('h2'):null;
+      if(h){
+        var tip=h.querySelector('.foldTip');
+        if(!tip){ tip=document.createElement('span'); tip.className='foldTip'; h.appendChild(tip); }
+        var n=t? t.querySelectorAll('tr').length-1 : 0;
+        tip.textContent = open ? ' ▴ 收起（共 '+n+' 期）' : ' ▾ 展开全部（共 '+n+' 期）';
+      }
+    }
+    wrapTables();
+    var list=tables();
     list.forEach(function(c){
-      setState(c, false);
-      var h = c.querySelector ? c.querySelector('h2') : null;
+      setState(c,false,false);
+      var h=c.querySelector?c.querySelector('h2'):null;
       if(h && !h.__bound){
-        h.__bound = true;
-        h.addEventListener('click', function(){
-          var isOpen = c.classList.contains('open');
-          cards().forEach(function(o){ setState(o, false); });
-          if(!isOpen) setState(c, true);
+        h.__bound=true;
+        h.addEventListener('click',function(){
+          var isOpen=c.classList.contains('open');
+          tables().forEach(function(o){ if(o!==c) setState(o,false,true); });
+          setState(c,!isOpen,true);
         });
       }
     });
-    return list;
-  }
-  init();
+    window.addEventListener('resize', function(){
+      tables().forEach(function(c){ setState(c, c.classList.contains('open'), false); });
+    });
+  }catch(e){}
 })();
 </script>
 </body>
