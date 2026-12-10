@@ -66,8 +66,8 @@ if real and real.get("mode") == "watch":
 T_LAD = [140, 180, 230, 290, 370]         # 10 号，每中净赚 ≈520
 T_ENTRY = 3                               # 10 号：连黑 3 期
 T_ENTRY20 = 1                             # 20 号：连黑 1 期（同时满足）
-B_LAD = [400, 700, 1220, 2120, 3690]      # B 组 20 号，每中净赚 ≈540
-B_ENTRY = 3                               # B 组：20 号连黑 3 期
+B_LAD = [370, 645, 1120, 1950, 3395]      # B 组 20 号，每中净赚 ≈540
+B_ENTRY = 10                               # B 组：20 号连黑 3 期
 
 
 def _picks10(hist, date_):
@@ -728,7 +728,7 @@ try:
     _t_picks_next = sorted(_picks10(_hist_next, _nd))
     _b_picks_next = sorted(_picks20(_hist_next, _nd))
     _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4)
-    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=4)
+    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1)
     _last_ds = draws[-1]["openTime"][:10]
     _today_s = datetime.now().strftime("%Y-%m-%d")
     if _last_ds < _today_s:
@@ -841,7 +841,7 @@ guest = {
     "planZ": ({"trio": _z_trio, "nums": _z_nums, "lad": Z_LAD, "entry": Z_ENTRY,
                "mult": Z_MULT, "stat": _z_stat, "status": _z_status, "log": _z_log,
                "compare": _z_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
-    "planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": 0, "entry20": B_ENTRY, "mult": 1.35, "first": 4,
+    "planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": B_ENTRY, "entry20": 0, "mult": 1.35, "first": B_ENTRY + 1,
                "stat": _b_stat, "status": _b_status, "log": _b_log} if _b_picks_next else None),
     "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20, "first": 4,
                 "mult": 3.7, "stat": _t_stat, "status": _t_status, "log": _t_log,
@@ -962,7 +962,8 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>B 组方案</h2>
+    <h2>20 号特码方案</h2>
+    <div class="legend" style="margin-bottom:8px">20 个号全押（每号均注），1 赔 47 → 净赚 1.35 倍；保本线 42.55%，实测约 40.8%，期望 −4%。<br>阶梯按「中一次净赚 500」倒推：370 → 645 → 1,120 → 1,950 → 3,395（止损 7,480），连黑 10 期进场</div>
     <div id="planB"></div>
   </div>
 
@@ -1408,7 +1409,7 @@ function renderPlan(elId,p,label){
 (function(){
   if(G.plan10 && G.plan10.picks){ chips('p10c', G.plan10.picks); }
 })();
-renderPlan('planB',G.planB,'B 组');
+renderPlan('planB',G.planB,'20 号');
 renderPlan('plan10',G.plan10,'10 号方案');
 
 
