@@ -811,6 +811,101 @@ try:
 except Exception:
     _p4x = None
 
+# ---- 复式三肖（选4肖买4组三肖，每期20元）----
+P3F_ENTRY = 12
+P3F_TOTAL = 20
+P3F_ODDS = 10
+_P3F = [("鼠", "虎", "蛇", "鸡"), ("鼠", "虎", "蛇", "猴"), ("牛", "蛇", "马", "羊")]
+_p3f = None
+try:
+    _yi7 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
+    _zs7 = [set(d["zodiacs"]) | {d["special_zodiac"]} for d in draws[30:]]
+    _d7 = [d["openTime"][:10] for d in draws[30:]]
+    _e7 = [d["expect"] for d in draws[30:]]
+    _s7 = [d["special"] for d in draws[30:]]
+    _EACH7 = P3F_TOTAL // 4
+
+    def _sim3f(trio, entry):
+        _s = set(trio)
+        _t3 = list(itertools.combinations(trio, 3))
+        _lvl = None
+        _prev = 0
+        _bank = 0.0
+        _bets = _wins = _ent = 0
+        _peak = _dd = 0.0
+        for _i in range(len(_zs7)):
+            _z = _zs7[_i]
+            _h = len(_s & _z) >= 3
+            if _lvl is None and _prev >= entry:
+                _lvl = 0
+                _ent += 1
+            if _lvl is not None:
+                _bets += 1
+                _cost = 4 * _EACH7
+                if _h:
+                    _wins += 1
+                    _n = sum(1 for _x in _t3 if set(_x) <= _z)
+                    _bank += P3F_ODDS * _EACH7 * _n - _cost
+                    _lvl = None
+                else:
+                    _bank -= _cost
+            _prev = 0 if _h else _prev + 1
+            _peak = max(_peak, _bank)
+            _dd = max(_dd, _peak - _bank)
+        return {"bank": round(_bank), "bets": _bets, "wins": _wins, "dd": round(_dd), "ent": _ent}
+
+    _rows7 = []
+    for _t7 in _P3F:
+        _set7 = set(_t7)
+        _hits7 = [len(_set7 & z) >= 3 for z in _zs7]
+        _cur7 = 0
+        for _x7 in reversed(_hits7):
+            if _x7:
+                break
+            _cur7 += 1
+        _mx7 = _c7 = 0
+        for _x7 in _hits7:
+            if _x7:
+                _c7 = 0
+            else:
+                _c7 += 1
+                _mx7 = max(_mx7, _c7)
+        _lvl = None
+        _prev = 0
+        _log7 = []
+        for _i in range(len(_zs7)):
+            _z = _zs7[_i]
+            _h = _hits7[_i]
+            if _lvl is None and _prev >= P3F_ENTRY:
+                _lvl = 0
+            _st = (4 * _EACH7) if _lvl is not None else 0
+            _pnl = 0
+            if _lvl is not None:
+                if _h:
+                    _n = sum(1 for _x in itertools.combinations(_t7, 3) if set(_x) <= _z)
+                    _pnl = P3F_ODDS * _EACH7 * _n - _st
+                else:
+                    _pnl = -_st
+            _fire = (_lvl is None and _prev >= P3F_ENTRY)
+            _log7.append({"d": _d7[_i], "e": _e7[_i], "s": _s7[_i], "hit": _h,
+                          "level": (1 if _lvl is not None else None), "stake": _st,
+                          "pnl": _pnl, "fire": _fire})
+            if _lvl is not None and _h:
+                _lvl = None
+            _prev = 0 if _h else _prev + 1
+        _sweep7 = []
+        for _en in (0, 4, 8, 12, 16, 20):
+            _r = _sim3f(_t7, _en)
+            _sweep7.append({"e": _en, "bank": _r["bank"], "dd": _r["dd"], "bets": _r["bets"]})
+        _rows7.append({"trio": "/".join(_t7),
+                       "nums": [x for x in range(1, 50)
+                                if ORD[(_yi7 - (x - 1)) % 12] in _set7],
+                       "cur": _cur7, "maxk": _mx7, "log": _log7[-20:], "sweep": _sweep7,
+                       "stat": _sim3f(_t7, P3F_ENTRY)})
+    _p3f = {"entry": P3F_ENTRY, "total": P3F_TOTAL, "odds": P3F_ODDS, "each": _EACH7, "rows": _rows7}
+except Exception:
+    _p3f = None
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -951,6 +1046,7 @@ guest = {
     "zl3": _zl3,
     "p4": _p4,
     "p4x": _p4x,
+    "p3f": _p3f,
     "z4": _z4,
     "sz": _sz,
     "planP": ({"trio": P_TRIO,
@@ -1761,6 +1857,50 @@ renderPlan('planB',G.planB,'20 号');
     });
     L+='</table>';
     var S='<div class="legend" style="margin-top:12px">进场门槛回测（平注 '+z.stake+' 元，赔率 1:'+z.odds+'）：</div>'+
+      '<table style="margin-top:6px"><tr><th>连黑门槛</th><th>下注期数</th><th>样本盈亏</th><th>最大回撤</th></tr>';
+    r.sweep.forEach(function(w){
+      S+='<tr'+(w.e===z.entry?' class="rownow"':'')+'><td class="num">'+w.e+' 期</td><td class="num">'+w.bets+'</td>'+
+         '<td class="num '+(w.bank>=0?'pos':'neg')+'">'+(w.bank>=0?'+':'')+w.bank+'</td><td class="num">'+w.dd+'</td></tr>';
+    });
+    S+='</table>';
+    html+=L+S+'</div>';
+  });
+  if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); }
+  else { wrap.innerHTML += html; }
+})();
+
+
+// ---- 复式三肖 3 张卡 ----
+(function(){
+  var z=G.p3f; if(!z) return;
+  var wrap=document.getElementById('planArea'); if(!wrap) return;
+  var html='';
+  z.rows.forEach(function(r,idx){
+    var bet = r.cur >= z.entry;
+    var nowTxt = bet
+      ? '<b style="color:#d9a441">可以买：下一期 '+z.total+' 元（4 组三肖 × '+z.each+' 元）</b>'
+      : '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）｜最长连黑 '+r.maxk+' 期';
+    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP3F"':'')+' data-has="'+(bet?1:0)+'" style="margin-top:14px">'+
+      '<h2>复式三肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
+      '<div class="legend" style="margin-bottom:8px">每期 '+z.total+' 元（4 组三肖 × '+z.each+' 元），1 赔 '+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+ (r.stat.bank>=0?'+':'') + r.stat.bank +' 元 / 回撤 '+ r.stat.dd +' / 下注 '+ r.stat.bets +' 期</div>'+
+      '<div class="muted">'+nowTxt+'</div>'+
+      '<div class="muted" style="margin-top:8px">本期四肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
+      '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+    var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>四肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
+    var pst, amt, pres;
+    if(bet){ pst='买入'; amt=z.total; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+    L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+       '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+    r.log.slice().reverse().forEach(function(x){
+      var lv = x.level ? '买入' : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
+      var res = x.level ? (x.hit ? '<span class="pos">命中 '+(x.pnl>=0?'+':'')+x.pnl+'</span>' : '<span class="neg">没中 −'+x.stake+'</span>') : '<span class="muted">不买</span>';
+      L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
+         '<td>'+(x.hit?'<span class="pos">≥3肖</span>':'<span class="neg">不足3肖</span>')+'</td><td>'+lv+
+         '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
+    });
+    L+='</table>';
+    var S='<div class="legend" style="margin-top:12px">进场门槛回测（每期 '+z.total+' 元，1 赔 '+z.odds+'）：</div>'+
       '<table style="margin-top:6px"><tr><th>连黑门槛</th><th>下注期数</th><th>样本盈亏</th><th>最大回撤</th></tr>';
     r.sweep.forEach(function(w){
       S+='<tr'+(w.e===z.entry?' class="rownow"':'')+'><td class="num">'+w.e+' 期</td><td class="num">'+w.bets+'</td>'+

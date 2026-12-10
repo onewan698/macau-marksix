@@ -779,6 +779,50 @@ renderPlan('planB',G.planB,'20 号');
   else { wrap.innerHTML += html; }
 })();
 
+
+// ---- 复式三肖 3 张卡 ----
+(function(){
+  var z=G.p3f; if(!z) return;
+  var wrap=document.getElementById('planArea'); if(!wrap) return;
+  var html='';
+  z.rows.forEach(function(r,idx){
+    var bet = r.cur >= z.entry;
+    var nowTxt = bet
+      ? '<b style="color:#d9a441">可以买：下一期 '+z.total+' 元（4 组三肖 × '+z.each+' 元）</b>'
+      : '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）｜最长连黑 '+r.maxk+' 期';
+    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP3F"':'')+' data-has="'+(bet?1:0)+'" style="margin-top:14px">'+
+      '<h2>复式三肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
+      '<div class="legend" style="margin-bottom:8px">每期 '+z.total+' 元（4 组三肖 × '+z.each+' 元），1 赔 '+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+ (r.stat.bank>=0?'+':'') + r.stat.bank +' 元 / 回撤 '+ r.stat.dd +' / 下注 '+ r.stat.bets +' 期</div>'+
+      '<div class="muted">'+nowTxt+'</div>'+
+      '<div class="muted" style="margin-top:8px">本期四肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
+      '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+    var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>四肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
+    var pst, amt, pres;
+    if(bet){ pst='买入'; amt=z.total; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+    L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+       '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+    r.log.slice().reverse().forEach(function(x){
+      var lv = x.level ? '买入' : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
+      var res = x.level ? (x.hit ? '<span class="pos">命中 '+(x.pnl>=0?'+':'')+x.pnl+'</span>' : '<span class="neg">没中 −'+x.stake+'</span>') : '<span class="muted">不买</span>';
+      L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
+         '<td>'+(x.hit?'<span class="pos">≥3肖</span>':'<span class="neg">不足3肖</span>')+'</td><td>'+lv+
+         '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
+    });
+    L+='</table>';
+    var S='<div class="legend" style="margin-top:12px">进场门槛回测（每期 '+z.total+' 元，1 赔 '+z.odds+'）：</div>'+
+      '<table style="margin-top:6px"><tr><th>连黑门槛</th><th>下注期数</th><th>样本盈亏</th><th>最大回撤</th></tr>';
+    r.sweep.forEach(function(w){
+      S+='<tr'+(w.e===z.entry?' class="rownow"':'')+'><td class="num">'+w.e+' 期</td><td class="num">'+w.bets+'</td>'+
+         '<td class="num '+(w.bank>=0?'pos':'neg')+'">'+(w.bank>=0?'+':'')+w.bank+'</td><td class="num">'+w.dd+'</td></tr>';
+    });
+    S+='</table>';
+    html+=L+S+'</div>';
+  });
+  if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); }
+  else { wrap.innerHTML += html; }
+})();
+
 // ---- 整站跟踪 ----
 (function(){
   var t=G.track; if(!t)return;
