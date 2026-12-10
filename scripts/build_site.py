@@ -1662,6 +1662,16 @@ if(typeof location!=='undefined'){
 }
 console.log('%c数据档案馆','color:#d9a441;font-size:18px');
 console.log('%c会员数据经 XOR 流加密 + 卡密哈希校验：数据防搬运、卡密可逐个吊销。静态站的锁防君子不防工程师——需要真权限请上后端(Cloudflare Pages 免费档即可)。','color:#9aa3b2');
+// ---- 全站静默计数（每浏览器会话计 1 次，不显示）----
+(function(){
+  try{
+    if(sessionStorage.getItem('pv_seen')==='1') return;
+    fetch('https://abacus.jasoncameron.dev/hit/301399-xyz/views',{cache:'no-store'})
+      .then(function(){ try{ sessionStorage.setItem('pv_seen','1'); }catch(e){} })
+      .catch(function(){});
+  }catch(e){}
+})();
+
 // ---- 浏览量统计（仅站长卡 VIP-2026 可见）----
 var OWNER_CARD='VIP-2026';
 function renderPV(){
