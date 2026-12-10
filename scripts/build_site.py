@@ -737,6 +737,7 @@ except Exception:
 
 # ---- 四连肖 Top3（20 元起、每期 +5，连黑 40 期进场）----
 P4_ENTRY = 40
+P4_CAP = 80
 P4_BASE = 20
 P4_STEP = 5
 P4_ODDS = 30
@@ -776,6 +777,8 @@ try:
                 else:
                     _bank -= _st
                     _lvl += 1
+                    if _lvl >= P4_CAP:
+                        _lvl = None
             _prev = 0 if _h else _prev + 1
             _peak = max(_peak, _bank)
             _dd = max(_dd, _peak - _bank)
@@ -805,13 +808,18 @@ try:
                           "lv": (_lvl + 1) if _lvl is not None else None,
                           "stake": _st, "pnl": _pnl, "fire": _fire})
             if _lvl is not None:
-                _lvl = None if _h else _lvl + 1
+                if _h:
+                    _lvl = None
+                else:
+                    _lvl += 1
+                    if _lvl >= P4_CAP:
+                        _lvl = None
             _prev = 0 if _h else _prev + 1
         _rows6.append({"trio": "/".join(_t6),
                        "nums": [x for x in range(1, 50)
                                 if ORD[(_yi6 - (x - 1)) % 12] in _set6],
                        "cur": _cur6, "log": _log6[-20:], "stat": _sim4(_t6, P4_ENTRY)})
-    _p4x = {"entry": P4_ENTRY, "base": P4_BASE, "step": P4_STEP,
+    _p4x = {"entry": P4_ENTRY, "cap": P4_CAP, "base": P4_BASE, "step": P4_STEP,
             "odds": P4_ODDS, "rows": _rows6}
 except Exception:
     _p4x = None
@@ -1851,7 +1859,7 @@ renderPlan('planB',G.planB,'20 号');
     }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4X"':'')+' data-has="'+has+'" style="margin-top:14px">'+
       '<h2>四连肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元（不设上限），赔率 1:'+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单注 '+r.stat.maxstake+'</div>'+
+      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元，最多追 '+z.cap+' 期（末注 '+(z.base+z.step*(z.cap-1))+' 元），赔率 1:'+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单注 '+r.stat.maxstake+'</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期四肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
