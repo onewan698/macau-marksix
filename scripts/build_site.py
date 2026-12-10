@@ -935,6 +935,8 @@ HTML = r"""<!DOCTYPE html>
     <div class="card">
       <h2>最新开奖</h2>
       <div id="latest"></div>
+      <h2 style="margin-top:16px">下一期参考（纯统计娱乐）</h2>
+      <div class="chips" id="pFlag"></div>
       <div class="muted" style="margin-top:12px;border-top:1px dashed #262b36;padding-top:8px">⏱ 距下期开奖 · 每天 <b style="color:#d9a441">21:32:50</b> 本站自动刷新：<b id="cd" style="color:#d9a441">--:--:--</b></div>
     </div>
     <div class="card">
@@ -1038,6 +1040,7 @@ function chips(id,nums){
 // ================= 游客区 =================
 document.getElementById('sample').textContent=G.n+' 期（'+G.range[0]+' ~ '+G.range[1]+'）';
 var L=G.latest;
+chips('pFlag',G.pred.flagship);
 document.getElementById('latest').innerHTML=
   '<div class="muted">第 '+L.e+' 期 · '+L.d+' · 每天 21:32 开奖</div>'+
   '<div class="balls" style="margin-top:8px">'+L.n.map(function(x,i){return '<span class="ballwrap">'+ball(x,L.c[i])+'<span class="zod">'+(L.z[i]||'')+'</span></span>';}).join('')+'</div>'+
