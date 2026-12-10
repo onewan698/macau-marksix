@@ -1481,7 +1481,7 @@ function renderPlan(elId,p,label){
       '<div class="legend" style="margin-bottom:8px">阶梯 '+r.lad.join(' → ')+'（每号 '+r.per.join('/')+'），止损 '+r.stop.toLocaleString()+
       '；样本命中 '+r.rate+'%（保本 '+r.be+'%）</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
-      '<div class="muted" style="margin-top:8px">本期三肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
+      '<div class="muted" style="margin-top:8px">本期三肖中特：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
     var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
     var pst,amt,pres;
