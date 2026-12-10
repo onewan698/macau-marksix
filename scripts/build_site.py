@@ -9,6 +9,7 @@
 """
 import base64
 import hashlib
+import itertools
 import json
 import random
 import secrets
@@ -321,6 +322,101 @@ def _sim_ping(entry, start=30):
     return stat, status, log[-20:]
 
 
+@lru_cache(maxsize=None)
+def _lian_prob(a, b, c):
+    """三个生肖（各 a/b/c 个号）在 7 个开奖号里全部出现的概率"""
+    tot = _comb(49, 7)
+    good = 0
+    r = 49 - a - b - c
+    for i in range(1, a + 1):
+        for j in range(1, b + 1):
+            for k in range(1, c + 1):
+                if i + j + k <= 7:
+                    good += _comb(a, i) * _comb(b, j) * _comb(c, k) * _comb(r, 7 - i - j - k)
+    return good / tot
+
+
+# ---- 三连肖 220 组回测 ----
+ZL_LAD = [50, 55, 60, 65, 75]
+ZL_ENTRY = 6
+ZL_MULT = 10.0
+
+
+def _zl_rows():
+    zsets = []
+    theo = []
+    for i in range(30, len(draws)):
+        ds = draws[i]["openTime"][:10]
+        zsets.append(set(draws[i]["zodiacs"]) | {draws[i]["special_zodiac"]})
+        theo.append(ZIDX[_yz_of(ds)])
+    out = []
+    for trio in itertools.combinations(ORD, 3):
+        tset = set(trio)
+        p_sum = 0.0
+        for k in range(len(zsets)):
+            yi = theo[k]
+            sizes = sorted((5 if ZIDX[z] == yi else 4 for z in trio), reverse=True)
+            p_sum += _lian_prob(*sizes)
+        p_theo = p_sum / len(zsets)
+        lvl = None
+        streak = prev = 0
+        bank = 0.0
+        hits = bets = entries = stops = 0
+        peak = dd = 0.0
+        for k in range(len(zsets)):
+            hit = tset <= zsets[k]
+            if lvl is None and prev >= ZL_ENTRY:
+                lvl = 0
+                entries += 1
+            if lvl is not None:
+                st = ZL_LAD[lvl]
+                bets += 1
+                if hit:
+                    bank += ZL_MULT * st
+                    hits += 1
+                    lvl = None
+                else:
+                    bank -= st
+                    lvl += 1
+                    if lvl >= len(ZL_LAD):
+                        stops += 1
+                        lvl = None
+            streak = 0 if hit else streak + 1
+            prev = streak
+            peak = max(peak, bank)
+            dd = max(dd, peak - bank)
+        out.append({"trio": "/".join(trio), "theo": round(p_theo * 100, 2),
+                    "rate": round(100.0 * hits / bets, 1) if bets else 0,
+                    "hit": hits, "bets": bets,
+                    "profit": round(bank), "dd": round(dd), "entries": entries, "stops": stops})
+    for r in out:
+        r["buy"] = r["theo"] > 9.09
+    out.sort(key=lambda r: -r["profit"])
+    return out
+
+
+_zl = None
+try:
+    _zl_rows_list = _zl_rows()
+    _buy = [r for r in _zl_rows_list if r["buy"]]
+    _no = [r for r in _zl_rows_list if not r["buy"]]
+    _zl = {
+        "total": len(_zl_rows_list),
+        "profit_n": sum(1 for r in _zl_rows_list if r["profit"] > 0),
+        "avg_rate": round(sum(r["rate"] for r in _zl_rows_list) / len(_zl_rows_list), 2),
+        "median": sorted(r["profit"] for r in _zl_rows_list)[len(_zl_rows_list) // 2],
+        "buy_n": len(_buy),
+        "buy_avg_theo": round(sum(r["theo"] for r in _buy) / len(_buy), 2) if _buy else 0,
+        "no_n": len(_no),
+        "no_avg_theo": round(sum(r["theo"] for r in _no) / len(_no), 2) if _no else 0,
+        "top": _zl_rows_list[:10],
+        "buy_top": sorted(_buy, key=lambda r: -r["profit"])[:6],
+        "buy_profit_n": sum(1 for r in _buy if r["profit"] > 0),
+        "year_zodiac": _yz_of(_nd_date) if "_nd_date" in dir() else "",
+    }
+except Exception as _e:
+    _zl = None
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -435,6 +531,7 @@ guest = {
     "recent15": [draw_pack(d) for d in draws[-15:]],
     "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
     "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
+    "zl": _zl,
     "planP": ({"trio": _z_trio, "nums": _z_nums, "lad": P_LAD, "entry": P_ENTRY,
                "mult": P_MULT, "stat": _p_stat, "status": _p_status, "log": _p_log,
                "compare": _p_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
@@ -573,6 +670,14 @@ HTML = r"""<!DOCTYPE html>
     <h2>三肖连（三连肖）方案</h2>
     <div id="pPicks" class="muted"></div>
     <div id="pLedger" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>三连肖 · 220 组回测（哪些可以买）</h2>
+    <div class="legend" id="zlSum"></div>
+    <div id="zlTop" style="margin-top:10px"></div>
+    <div class="legend" id="zlBuyNote" style="margin-top:12px"></div>
+    <div id="zlBuy"></div>
   </div>
 
   <div class="card login" style="margin-top:14px">
@@ -949,6 +1054,29 @@ function renderPlan(elId,p,label){
        '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
   });
   document.getElementById('pLedger').innerHTML=L+'</table>';
+})();
+
+// ---- 三连肖 220 组 ----
+(function(){
+  var z=G.zl; if(!z)return;
+  document.getElementById('zlSum').innerHTML='<b>'+z.total+'</b> 组全回测（赔率 1:10、阶梯 50→75、连黑 6 期进场）：盈利 <b>'+z.profit_n+
+    '</b> 组（'+Math.round(100*z.profit_n/z.total)+'%），平均命中 <b>'+z.avg_rate+'%</b>（保本线 9.09%），盈亏中位数 <b>'+(z.median>=0?'+':'')+z.median+' 元</b>。';
+  var t='<table><tr><th>组合（样本内前 10）</th><th>理论命中</th><th>实测命中</th><th>盈亏</th><th>最大回撤</th><th>结构判定</th></tr>';
+  z.top.forEach(function(r){
+    t+='<tr><td>'+r.trio+'</td><td class="num">'+Number(r.theo).toFixed(2)+'%</td><td class="num">'+Number(r.rate).toFixed(1)+'%</td>'+
+       '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+'</td><td class="num">'+r.dd+'</td>'+
+       '<td>'+(r.buy?'<span class="pos">可买</span>':'<span class="neg">不可买</span>')+'</td></tr>';
+  });
+  document.getElementById('zlTop').innerHTML=t+'</table>';
+  document.getElementById('zlBuyNote').innerHTML='只有 <b>'+z.buy_n+'</b> 组在赔率结构上够"可买"（理论命中 ≥ 9.09% 保本线）：这 '+z.buy_n+
+    ' 组都是同时含「蛇 + 马」的三肖（2025 蛇年、2026 马年都是 13 号覆盖），理论均值 '+z.buy_avg_theo+'%，但样本内真正盈利的只有 '+z.buy_profit_n+
+    ' 组——优势极薄，靠的是赔率结构而非预测。其余 '+z.no_n+' 组（理论均值 '+z.no_avg_theo+'%）长期必亏，别碰。';
+  var b='<table><tr><th>可买组合</th><th>理论命中</th><th>实测命中</th><th>盈亏</th><th>最大回撤</th></tr>';
+  z.buy_top.forEach(function(r){
+    b+='<tr><td>'+r.trio+'</td><td class="num">'+Number(r.theo).toFixed(2)+'%</td><td class="num">'+Number(r.rate).toFixed(1)+'%</td>'+
+       '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+'</td><td class="num">'+r.dd+'</td></tr>';
+  });
+  document.getElementById('zlBuy').innerHTML=b+'</table>';
 })();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
