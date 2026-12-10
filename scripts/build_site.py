@@ -922,16 +922,16 @@ HTML = r"""<!DOCTYPE html>
 <meta name="referrer" content="no-referrer">
 <title>数据档案馆</title>
 <style>
-  :root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--tx:#e8eaf0;--dim:#9aa3b2;
-        --red:#e05252;--blue:#4a90d9;--green:#3aa76d;--gold:#d9a441;}
+  :root{--bg:#f2f6fc;--panel:#ffffff;--line:#e3e9f3;--tx:#172033;--dim:#5f6b7f;
+        --red:#d93a3a;--blue:#2563eb;--green:#1f9d5c;--gold:#b4801a;}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg);color:var(--tx);font-family:"Microsoft YaHei",system-ui,sans-serif;line-height:1.6}
+  body{background:linear-gradient(180deg,#f8fbff,#eef4fd 40%,#f2f6fc);color:var(--tx);font-family:"Microsoft YaHei",system-ui,sans-serif;line-height:1.6}
   .wrap{max-width:1100px;margin:0 auto;padding:16px;user-select:none}
   header h1{font-size:26px;margin:8px 0 2px}
   header .sub{color:var(--dim);font-size:13px}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
   @media(max-width:820px){.grid{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:0 10px 26px -22px rgba(23,43,77,.55)}
   .card h2{font-size:15px;color:var(--gold);margin-bottom:10px}
   .balls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .ball{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px}
@@ -950,7 +950,7 @@ HTML = r"""<!DOCTYPE html>
   .num{font-variant-numeric:tabular-nums}
   .pos{color:var(--green)}.neg{color:var(--red)}
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
-  .chip{background:#222633;border:1px solid var(--line);border-radius:16px;padding:2px 10px;font-size:13px}
+  .chip{background:#f1f5fd;border:1px solid #dbe4f3;border-radius:16px;padding:2px 10px;font-size:13px}
   .legend{font-size:12px;color:var(--dim);margin-top:6px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px;vertical-align:middle}
   .muted{color:var(--dim);font-size:12px}
@@ -977,7 +977,7 @@ HTML = r"""<!DOCTYPE html>
        radial-gradient(820px 520px at 95% -5%, rgba(74,144,217,.10), transparent 58%), #0d0f14;
        font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
   .wrap{max-width:1080px;padding:18px 16px 44px}
-  header h1{font-size:28px;letter-spacing:.6px;background:linear-gradient(92deg,#f6d79a,#d9a441 55%,#b8791f);
+  header h1{font-size:28px;letter-spacing:.6px;background:linear-gradient(92deg,#3b82f6,#2563eb 55%,#1e40af);
        -webkit-background-clip:text;background-clip:text;color:transparent}
   .card{background:linear-gradient(180deg,rgba(30,34,44,.94),rgba(21,24,31,.94));
        border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:20px;
@@ -1009,8 +1009,8 @@ HTML = r"""<!DOCTYPE html>
   .card.pre{opacity:0;filter:blur(3px)}
   .card.reveal{animation:fadeUp .62s cubic-bezier(.33,1,.68,1) both}
   @keyframes fadeUp{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}
-  #toTop{position:fixed;right:16px;bottom:18px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.12);
-        background:rgba(30,34,44,.9);color:#d9a441;font-size:18px;cursor:pointer;opacity:0;pointer-events:none;
+  #toTop{position:fixed;right:16px;bottom:18px;width:44px;height:44px;border-radius:50%;border:1px solid #dbe4f3;
+        background:#fff;color:#2563eb;font-size:18px;cursor:pointer;opacity:0;pointer-events:none;
         transition:opacity .3s, transform .3s;z-index:50;backdrop-filter:blur(6px)}
   #toTop.show{opacity:1;pointer-events:auto}
   #toTop:hover{transform:translateY(-2px)}
@@ -1063,6 +1063,30 @@ HTML = r"""<!DOCTYPE html>
     table{min-width:460px;font-size:11px}
     .card h2{font-size:13px}
   }
+
+  /* ---- 亮色主题微调 ---- */
+  .card{background:linear-gradient(180deg,#ffffff,#fbfdff);border:1px solid #e3e9f3;
+        box-shadow:0 12px 30px -24px rgba(23,43,77,.6), inset 0 1px 0 #fff}
+  .card:hover{border-color:#c7d7f2;box-shadow:0 16px 36px -26px rgba(23,43,77,.7)}
+  .card::after{background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%), rgba(37,99,235,.10), transparent 62%)}
+  body::before{background:radial-gradient(60% 60% at 25% 10%, rgba(37,99,235,.10), transparent 70%),
+               radial-gradient(50% 50% at 80% 0%, rgba(180,128,26,.10), transparent 70%)}
+  th{color:#6b7789}
+  th,td{border-bottom:1px solid #eef2f9}
+  table tr:hover{background:rgba(37,99,235,.04)}
+  .rownow{background:rgba(37,99,235,.07)}
+  .pos{color:#1f9d5c}.neg{color:#d93a3a}
+  .legend,.muted,footer{color:#64708a}
+  .kpi b{color:#172033}
+  .card h2{color:#1e4fbf}
+  .card h2 .foldTip{color:#7a8699}
+  header .sub{color:#64708a}
+  .chip{background:#f1f5fd;border:1px solid #dbe4f3;color:#1b2437}
+  .chip:hover{background:#e6effd;color:#12326e}
+  .ballwrap .zod{color:#6b7789}
+  .foldTip{transition:color .2s}
+  .card h2:hover .foldTip{color:#1e4fbf}
+  #toTop{box-shadow:0 8px 18px -10px rgba(23,43,77,.5)}
 </style>
 </head>
 <body>
@@ -1211,7 +1235,7 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
   else if(_fire){ pst='买入（第 '+(p.entry+1)+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
   else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
-  L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
+  L+='<tr class="rownow"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
      '</td><td style="color:#d9a441">待开</td><td class="muted">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
   p.log.slice().reverse().forEach(function(r){
     var lv=r.level?('第 '+r.level+' 期'):'观察';
@@ -1438,7 +1462,7 @@ function renderPlan(elId,p,label){
   var t='<table><tr><th>组合</th><th>命中率</th><th>当前连黑</th><th>状态</th><th>样本盈亏（30 期进场）</th><th>进场次数</th></tr>';
   top.forEach(function(r){
     var ok = r.cur >= z.entry;
-    t+='<tr'+(ok?' style="background:#20242e"':'')+'><td>'+r.trio+'</td><td class="num">'+r.rate+'%</td><td class="num">'+r.cur+' 期</td>'+
+    t+='<tr'+(ok?' class="rownow"':'')+'><td>'+r.trio+'</td><td class="num">'+r.rate+'%</td><td class="num">'+r.cur+' 期</td>'+
        '<td>'+(ok?'<span class="pos">买入 '+z.lad[0]+' 元</span>':'<span class="muted">继续等</span>')+'</td>'+
        '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+'</td>'+
        '<td class="num">'+r.entries+'</td></tr>';
@@ -1453,7 +1477,7 @@ function renderPlan(elId,p,label){
     '（每中约 +500，单轮止损 '+z.lad.reduce(function(a,b){return a+b;},0)+' 元），赔率 1:10。<br>注：这三组是按全样本命中率选的，都含「蛇」——靠 2025 蛇年 13 号覆盖拉高；2026 蛇已不是当年肖，它们只剩 12 号（理论 8.05%，低于保本 9.09%），请留意。';
   var t='<table><tr><th>组合</th><th>当前连黑</th><th>状态</th><th>覆盖号码</th><th>建议买入金额</th><th>样本盈亏</th><th>进场次数</th></tr>';
   z.rows.forEach(function(r){
-    t+='<tr'+(r.buy?' style="background:#20242e"':'')+'><td>'+r.trio+'</td><td class="num">'+r.cur+' 期</td>'+
+    t+='<tr'+(r.buy?' class="rownow"':'')+'><td>'+r.trio+'</td><td class="num">'+r.cur+' 期</td>'+
        '<td>'+(r.buy?'<span class="pos">可以买</span>':'<span class="muted">继续等</span>')+'</td>'+
        '<td>'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</td>'+
        '<td class="num">'+(r.buy?z.lad[0]:'—')+'</td>'+
@@ -1485,7 +1509,7 @@ function renderPlan(elId,p,label){
     if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
     else if(fire){ pst='买入（第 31 期）'; amt=z.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
     else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
-    L+='<tr style="background:#20242e"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+    L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
        '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
     r.log.slice().reverse().forEach(function(x){
       var lv=x.level?('第 '+x.level+' 期'):'观察';
@@ -1523,7 +1547,7 @@ function renderPlan(elId,p,label){
     if(betting){ pst='第 '+last.level+' 期'; amt=last.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
     else if(fire){ pst='买入（第 '+(z.entry+1)+' 期）'; amt=r.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
     else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
-    L+='<tr style="background:#20242e"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+    L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
        '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
     r.log.slice().reverse().forEach(function(x){
       var lv=x.level?('第 '+x.level+' 期'):'观察';
@@ -1557,7 +1581,7 @@ renderPlan('planB',G.planB,'20 号');
        '</td><td class="num">'+r.hits+'</td><td class="num '+(r.pnl>=0?'pos':'neg')+'">'+
        (r.pnl>=0?'+':'')+r.pnl+'</td></tr>';
   });
-  L+='<tr style="background:#20242e"><td><b>合计</b></td><td class="num"><b>'+tot.entries+'</b></td><td class="num"><b>'+
+  L+='<tr class="rownow"><td><b>合计</b></td><td class="num"><b>'+tot.entries+'</b></td><td class="num"><b>'+
      tot.bets+'</b></td><td class="num"><b>'+tot.hits+'</b></td><td class="num '+cls+'"><b>'+(tot.pnl>=0?'+':'')+tot.pnl+
      '</b></td></tr>';
   document.getElementById('tkTable').innerHTML=L+'</table>';
@@ -1601,7 +1625,7 @@ renderPlan('planB',G.planB,'20 号');
   if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
   else if(_fire){ pst='买入（第 '+p.first+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
   else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
-  L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
+  L+='<tr class="rownow"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
      '</td><td style="color:#d9a441">待开</td><td class="muted">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
   p.log.slice().reverse().forEach(function(r){
     var lv=r.level?('第 '+r.level+' 期'):'观察';
