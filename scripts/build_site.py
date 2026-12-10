@@ -109,7 +109,7 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
         pnl = 0
         _hit = h10 if bet == "10" else h20
         if lvl is not None:
-            lv_disp = lvl + first_level - 1
+            lv_disp = lvl + first_level
             s = lad[lvl]
             bets += 1
             if _hit:
@@ -162,7 +162,7 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
                   "misses20": s20, "need20": entry20, "level": None,
                   "stake": 0, "cycle_loss": 0, "next_action": nxt}
     else:
-        nxt = ("下一期第 %d 期 %d 元" % (lvl + first_level + 1, lad[lvl + 1]) if lvl + 1 < len(lad)
+        nxt = ("下一期第 %d 期 %d 元" % (lvl + first_level, lad[lvl]) if lvl + 1 < len(lad)
                else "第 %d 期仍未中即止损回观察" % (lvl + first_level))
         status = {"mode": "bet", "misses": s10, "need": entry10,
                   "misses20": s20, "need20": entry20, "level": lvl + first_level,
@@ -250,7 +250,7 @@ def _sim_zodiac(entry, start=30):
         status = {"mode": "watch", "misses": streak, "need": entry, "level": None,
                   "stake": 0, "cycle_loss": 0, "next_action": nxt}
     else:
-        nxt = ("下一期第 %d 期 %d 元" % (lvl + entry + 2, Z_LAD[lvl + 1]) if lvl + 1 < len(Z_LAD)
+        nxt = ("下一期第 %d 期 %d 元" % (lvl + entry + 1, Z_LAD[lvl]) if lvl + 1 < len(Z_LAD)
                else "第 %d 期仍未中即止损回观察" % (lvl + entry + 1))
         status = {"mode": "bet", "misses": streak, "need": entry,
                   "level": lvl + entry + 1, "stake": Z_LAD[lvl],
@@ -319,7 +319,7 @@ def _sim_ping(entry, start=30):
         status = {"mode": "watch", "misses": streak, "need": entry, "level": None,
                   "stake": 0, "cycle_loss": 0, "next_action": nxt}
     else:
-        nxt = ("下一期第 %d 期 %d 元" % (lvl + entry + 2, P_LAD[lvl + 1]) if lvl + 1 < len(P_LAD)
+        nxt = ("下一期第 %d 期 %d 元" % (lvl + entry + 1, P_LAD[lvl]) if lvl + 1 < len(P_LAD)
                else "第 %d 期仍未中即止损回观察" % (lvl + entry + 1))
         status = {"mode": "bet", "misses": streak, "need": entry,
                   "level": lvl + entry + 1, "stake": P_LAD[lvl],
@@ -655,7 +655,7 @@ try:
             _st4 = {"mode": "bet", "misses": 0, "need": 30, "level": _lvl + 31,
                     "stake": [50, 60, 70, 80, 90][_lvl],
                     "cycle_loss": sum([50, 60, 70, 80, 90][:_lvl]),
-                    "next_action": "下一期第 %d 期 %d 元" % (_lvl + 32, [50, 60, 70, 80, 90][_lvl + 1]) if _lvl < 4 else "第 5 期未中止损"}
+                    "next_action": "下一期第 %d 期 %d 元" % (_lvl + 31, [50, 60, 70, 80, 90][_lvl]) if _lvl < 4 else "第 5 期未中止损"}
         _p4rows.append({"trio": "/".join(_t4),
                         "nums": [x for x in range(1, 50)
                                  if ORD[(_yi4 - (x - 1)) % 12] in _set4],
