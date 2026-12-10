@@ -951,7 +951,9 @@ HTML = r"""<!DOCTYPE html>
   <div class="card" style="margin-top:14px">
     <h2>🥇 10 号特码方案</h2>
     <div class="legend" style="margin-bottom:8px">唯一命中率明显高于保本线的方案：实测 24.4% vs 保本 21.28%（样本年化 +7,194）</div>
-    <div id="planLedger" style="margin-top:6px"></div>
+    <div class="muted">本期参考 10 号</div>
+    <div class="chips" id="p10c" style="margin-top:6px"></div>
+    <div id="planLedger" style="margin-top:10px"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -1400,6 +1402,11 @@ function renderPlan(elId,p,label){
     html+=L+'</table></div>';
   });
   wrap.innerHTML=html;
+})();
+
+// ---- 10 号特码方案：本期号码 ----
+(function(){
+  if(G.plan10 && G.plan10.picks){ chips('p10c', G.plan10.picks); }
 })();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
