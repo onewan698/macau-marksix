@@ -1097,7 +1097,6 @@ HTML = r"""<!DOCTYPE html>
 <div class="wrap">
   <header>
     <h1>数据档案馆</h1>
-    <div class="sub">非官方第三方开奖记录 + 统计分析 + 策略回测 ｜ 样本 <span id="sample"></span></div>
   </header>
 
     <div class="card" style="margin-top:14px">
