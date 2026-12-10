@@ -1662,12 +1662,18 @@ if(typeof location!=='undefined'){
 }
 console.log('%c数据档案馆','color:#d9a441;font-size:18px');
 console.log('%c会员数据经 XOR 流加密 + 卡密哈希校验：数据防搬运、卡密可逐个吊销。静态站的锁防君子不防工程师——需要真权限请上后端(Cloudflare Pages 免费档即可)。','color:#9aa3b2');
-// ---- 全站静默计数（每浏览器会话计 1 次，不显示）----
+// ---- 全站静默计数（同一客户端 24 小时内只计 1 次，不显示）----
 (function(){
   try{
-    if(sessionStorage.getItem('pv_seen')==='1') return;
+    var KEY='pv_last', DAY=24*3600*1000;
+    var now=Date.now(), last=0;
+    try{ last=parseInt(localStorage.getItem(KEY)||'0',10)||0; }catch(e){}
+    if(last && (now-last) < DAY) return;
     fetch('https://abacus.jasoncameron.dev/hit/301399-xyz/views',{cache:'no-store'})
-      .then(function(){ try{ sessionStorage.setItem('pv_seen','1'); }catch(e){} })
+      .then(function(){
+        try{ localStorage.setItem(KEY,String(now)); }catch(e){}
+        try{ localStorage.setItem('pv_seen','1'); }catch(e){}
+      })
       .catch(function(){});
   }catch(e){}
 })();
