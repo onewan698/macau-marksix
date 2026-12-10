@@ -254,8 +254,8 @@ def _sim_zodiac(entry, start=30):
 
 
 # ---- 平三肖方案（3 生肖在 7 个开奖号里全部出现，1:10，每中约 +500）----
-P_LAD = [50, 60, 70, 80, 90]
-P_ENTRY = 15
+P_LAD = [50, 55, 60, 65, 75]
+P_ENTRY = 30
 P_MULT = 10.0
 P_TRIO = ["蛇", "马", "狗"]
 
@@ -547,6 +547,56 @@ try:
 except Exception as _e:
     _zl2 = None
 
+# ---- 三连肖命中率前三组合 ----
+_zl3 = None
+try:
+    _TOP3 = [("鼠", "虎", "蛇"), ("虎", "蛇", "猴"), ("鼠", "蛇", "狗")]
+    _yi3 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
+    _zs3 = [set(d["zodiacs"]) | {d["special_zodiac"]} for d in draws[30:]]
+    _rows3 = []
+    for _t3 in _TOP3:
+        _set3 = set(_t3)
+        _h3 = [_set3 <= z for z in _zs3]
+        _cur3 = 0
+        for _x in reversed(_h3):
+            if _x:
+                break
+            _cur3 += 1
+        _lvl = None
+        _prev = 0
+        _bank = 0.0
+        _ent = _bets = _win = 0
+        for _x in _h3:
+            if _lvl is None and _prev >= 30:
+                _lvl = 0
+                _ent += 1
+            if _lvl is not None:
+                _s4 = [50, 55, 60, 65, 75][_lvl]
+                _bets += 1
+                if _x:
+                    _bank += 10 * _s4
+                    _win += 1
+                    _lvl = None
+                else:
+                    _bank -= _s4
+                    _lvl += 1
+                    if _lvl >= 5:
+                        _lvl = None
+            _prev = 0 if _x else _prev + 1
+        _rows3.append({
+            "trio": "/".join(_t3),
+            "cur": _cur3,
+            "nums": [x for x in range(1, 50)
+                     if ORD[(_yi3 - (x - 1)) % 12] in _set3],
+            "profit": round(_bank),
+            "entries": _ent,
+            "hits": _win,
+            "buy": _cur3 >= 30,
+        })
+    _zl3 = {"rows": _rows3, "entry": 30, "lad": [50, 55, 60, 65, 75]}
+except Exception:
+    _zl3 = None
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -663,6 +713,7 @@ guest = {
     "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
     "zl": _zl,
     "zl2": _zl2,
+    "zl3": _zl3,
     "sz": _sz,
     "planP": ({"trio": P_TRIO,
                "nums": [x for x in range(1, 50)
@@ -797,7 +848,7 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="card" style="margin-top:14px">
     <h2>🥈 三连肖方案（蛇 / 马 / 狗）</h2>
-    <div class="legend" style="margin-bottom:8px">连黑 15 期才进场，五档 50 → 60 → 70 → 80 → 90，单轮最多亏 350（样本 +6,040 / 回撤 1,400）</div>
+    <div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 55 → 60 → 65 → 75（每中约 +500），单轮最多亏 305</div>
     <div id="pPicks" class="muted"></div>
     <div id="pLedger" style="margin-top:12px"></div>
   </div>
@@ -821,6 +872,12 @@ HTML = r"""<!DOCTYPE html>
     <h2>三连肖 · 全部组合（连黑 30 期可买）</h2>
     <div class="legend" id="zl2Sum"></div>
     <div id="zl2Table" style="max-height:560px;overflow:auto;margin-top:10px"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>三连肖 · 命中率前三组合（连黑 30 期买，每次赚 500）</h2>
+    <div class="legend" id="zl3Sum"></div>
+    <div id="zl3Table" style="margin-top:10px"></div>
   </div>
 
   <div class="card login" style="margin-top:14px">
@@ -1239,6 +1296,23 @@ function renderPlan(elId,p,label){
        '<td class="num">'+r.entries+'</td></tr>';
   });
   document.getElementById('zl2Table').innerHTML=t+'</table>';
+})();
+
+// ---- 三连肖命中率前三 ----
+(function(){
+  var z=G.zl3; if(!z)return;
+  document.getElementById('zl3Sum').innerHTML='规则：连黑 '+z.entry+' 期后进场，五档 '+z.lad.join(' / ')+
+    '（每中约 +500，单轮止损 '+z.lad.reduce(function(a,b){return a+b;},0)+' 元），赔率 1:10。<br>注：这三组是按全样本命中率选的，都含「蛇」——靠 2025 蛇年 13 号覆盖拉高；2026 蛇已不是当年肖，它们只剩 12 号（理论 8.05%，低于保本 9.09%），请留意。';
+  var t='<table><tr><th>组合</th><th>当前连黑</th><th>状态</th><th>覆盖号码</th><th>建议买入金额</th><th>样本盈亏</th><th>进场次数</th></tr>';
+  z.rows.forEach(function(r){
+    t+='<tr'+(r.buy?' style="background:#20242e"':'')+'><td>'+r.trio+'</td><td class="num">'+r.cur+' 期</td>'+
+       '<td>'+(r.buy?'<span class="pos">可以买</span>':'<span class="muted">继续等</span>')+'</td>'+
+       '<td>'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</td>'+
+       '<td class="num">'+(r.buy?z.lad[0]:'—')+'</td>'+
+       '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+'</td>'+
+       '<td class="num">'+r.entries+'</td></tr>';
+  });
+  document.getElementById('zl3Table').innerHTML=t+'</table>';
 })();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
