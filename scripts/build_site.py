@@ -598,6 +598,63 @@ try:
 except Exception:
     _zl3 = None
 
+# ---- 三连肖命中率前 4 组合（4 张卡数据）----
+_P4_TRIOS = [("鼠", "虎", "蛇"), ("虎", "蛇", "猴"), ("鼠", "蛇", "狗"), ("蛇", "马", "狗")]
+_p4 = None
+try:
+    _yi4 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
+    _zs4 = [set(d["zodiacs"]) | {d["special_zodiac"]} for d in draws[30:]]
+    _p4rows = []
+    for _t4 in _P4_TRIOS:
+        _set4 = set(_t4)
+        _h4 = [_set4 <= z for z in _zs4]
+        _cur4 = 0
+        for _x in reversed(_h4):
+            if _x:
+                break
+            _cur4 += 1
+        _lvl = None
+        _prev = 0
+        _log4 = []
+        for _i4, _x in enumerate(_h4):
+            _ent = _lvl is None and _prev >= 30
+            if _ent:
+                _lvl = 0
+            _lv_disp = None
+            _st = 0
+            if _lvl is not None:
+                _lv_disp = _lvl + 31
+                _st = [50, 60, 70, 80, 90][_lvl]
+                if _x:
+                    _lvl = None
+                else:
+                    _lvl += 1
+                    if _lvl >= 5:
+                        _lvl = None
+            _prev = 0 if _x else _prev + 1
+            _d4 = draws[30 + _i4]
+            _log4.append({"d": _d4["openTime"][:10], "e": _d4["expect"], "s": _d4["special"],
+                          "hit": _x, "level": _lv_disp, "stake": _st,
+                          "fire": (_lv_disp is None and _prev >= 30)})
+        if _lvl is None:
+            _need4 = max(0, 30 - _cur4)
+            _nxt4 = ("可以买：下一期第 31 期 50 元" if _need4 == 0
+                     else "观察中：还差 %d 期（进场第 31 期 50 元）" % _need4)
+            _st4 = {"mode": "watch", "misses": _cur4, "need": 30, "level": None,
+                    "stake": 0, "next_action": _nxt4}
+        else:
+            _st4 = {"mode": "bet", "misses": 0, "need": 30, "level": _lvl + 31,
+                    "stake": [50, 60, 70, 80, 90][_lvl],
+                    "cycle_loss": sum([50, 60, 70, 80, 90][:_lvl]),
+                    "next_action": "下一期第 %d 期 %d 元" % (_lvl + 32, [50, 60, 70, 80, 90][_lvl + 1]) if _lvl < 4 else "第 5 期未中止损"}
+        _p4rows.append({"trio": "/".join(_t4),
+                        "nums": [x for x in range(1, 50)
+                                 if ORD[(_yi4 - (x - 1)) % 12] in _set4],
+                        "cur": _cur4, "status": _st4, "log": _log4[-20:]})
+    _p4 = {"rows": _p4rows, "entry": 30, "lad": [50, 60, 70, 80, 90]}
+except Exception:
+    _p4 = None
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -715,6 +772,7 @@ guest = {
     "zl": _zl,
     "zl2": _zl2,
     "zl3": _zl3,
+    "p4": _p4,
     "sz": _sz,
     "planP": ({"trio": P_TRIO,
                "nums": [x for x in range(1, 50)
@@ -847,12 +905,7 @@ HTML = r"""<!DOCTYPE html>
     <div id="planB"></div>
   </div>
 
-  <div class="card" style="margin-top:14px">
-    <h2>🥈 三连肖方案（蛇 / 马 / 狗）</h2>
-    <div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 60 → 70 → 80 → 90（每期 +10），单轮最多亏 350</div>
-    <div id="pPicks" class="muted"></div>
-    <div id="pLedger" style="margin-top:12px"></div>
-  </div>
+  <div id="p4Wrap"></div>
 
   <div class="card" style="margin-top:14px">
     <h2>🥉 三肖中特方案（马 / 蛇 / 龙）</h2>
@@ -1314,6 +1367,43 @@ function renderPlan(elId,p,label){
        '<td class="num">'+r.entries+'</td></tr>';
   });
   document.getElementById('zl3Table').innerHTML=t+'</table>';
+})();
+
+// ---- 三连肖 前4组合 4 张卡 ----
+(function(){
+  var z=G.p4; if(!z)return;
+  var wrap=document.getElementById('p4Wrap');
+  var html='';
+  z.rows.forEach(function(r,idx){
+    var st=r.status;
+    var fire=(st.mode!=='bet'&&st.misses>=st.need);
+    var nowTxt;
+    if(st.mode==='bet'){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期 '+st.stake+' 元</b>'; }
+    else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 31 期 '+z.lad[0]+' 元</b>'; }
+    else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 30 期进场）'; }
+    html+='<div class="card" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
+      '<div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 60 → 70 → 80 → 90（每期 +10），单轮最多亏 350</div>'+
+      '<div class="muted">'+nowTxt+'</div>'+
+      '<div class="muted" style="margin-top:8px">本期三肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
+      '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+    var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
+    var pst,amt,pres;
+    if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else if(fire){ pst='买入（第 31 期）'; amt=z.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+    L+='<tr style="background:#20242e"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+       '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+    r.log.slice().reverse().forEach(function(x){
+      var lv=x.level?('第 '+x.level+' 期'):'观察';
+      var res=x.level?(x.hit?'<span class="pos">命中 +'+(x.stake*10)+'</span>':'<span class="neg">没中 −'+x.stake+'</span>')
+        :(x.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>':'<span class="muted">不买</span>');
+      L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
+         '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+         '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
+    });
+    html+=L+'</table></div>';
+  });
+  wrap.innerHTML=html;
 })();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
