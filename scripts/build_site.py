@@ -950,6 +950,30 @@ HTML = r"""<!DOCTYPE html>
   th,td{padding:9px 10px}
   table tr:hover{background:rgba(255,255,255,.025)}
   .pos{color:#4bd18b}.neg{color:#ef6a6a}
+
+  /* ---- 动效层（依据 awesome-web-effects：进入揭示 / 透视倾斜与高光 / 呼吸光晕）---- */
+  body::before{content:'';position:fixed;inset:-20% -10% auto -10%;height:70vh;pointer-events:none;z-index:0;
+    background:radial-gradient(60% 60% at 30% 20%, rgba(217,164,65,.10), transparent 70%),
+               radial-gradient(50% 50% at 75% 10%, rgba(74,144,217,.09), transparent 70%);
+    filter:blur(6px);animation:breathe 14s ease-in-out infinite alternate}
+  @keyframes breathe{from{transform:translate3d(-1%,0,0) scale(1)}to{transform:translate3d(1%,1%,0) scale(1.05)}}
+  .wrap{position:relative;z-index:1}
+  .card{position:relative;overflow:hidden;transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--ty,0px));
+        transition:transform .18s ease-out, box-shadow .25s ease, border-color .25s ease}
+  .card::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
+        background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%), rgba(217,164,65,.16), transparent 62%)}
+  .card:hover{--ty:-2px}
+  .card:hover::after{opacity:1}
+  @media (prefers-reduced-motion: no-preference){
+    .card{opacity:0}
+    .card.reveal{animation:fadeUp .6s cubic-bezier(.33,1,.68,1) both}
+    @keyframes fadeUp{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}
+  }
+  #toTop{position:fixed;right:16px;bottom:18px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.12);
+        background:rgba(30,34,44,.9);color:#d9a441;font-size:18px;cursor:pointer;opacity:0;pointer-events:none;
+        transition:opacity .3s, transform .3s;z-index:50;backdrop-filter:blur(6px)}
+  #toTop.show{opacity:1;pointer-events:auto}
+  #toTop:hover{transform:translateY(-2px)}
 </style>
 </head>
 <body>
@@ -1543,6 +1567,48 @@ function renderPV(){
     window.addEventListener('resize', function(){
       tables().forEach(function(c){ setState(c, c.classList.contains('open'), false); });
     });
+  }catch(e){}
+})();
+
+// ---- 动效：滚动揭示 + 指针倾斜高光 + 回到顶部 ----
+(function(){
+  try{
+    if(typeof document.querySelectorAll !== 'function') return;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cards = [].slice.call(document.querySelectorAll('.card'));
+    if(reduce){ cards.forEach(function(c){ c.classList.add('reveal'); }); }
+    else if(typeof IntersectionObserver === 'function'){
+      var io = new IntersectionObserver(function(es){
+        es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('reveal'); io.unobserve(en.target); } });
+      }, {threshold:.08, rootMargin:'0px 0px -40px 0px'});
+      cards.forEach(function(c){ io.observe(c); });
+    } else { cards.forEach(function(c){ c.classList.add('reveal'); }); }
+
+    // 指针倾斜 + 高光（仅鼠标设备）
+    if(!reduce && window.matchMedia && window.matchMedia('(pointer:fine)').matches){
+      [].slice.call(document.querySelectorAll('.card')).forEach(function(c){
+        c.addEventListener('pointermove', function(e){
+          if(e.pointerType && e.pointerType !== 'mouse') return;
+          var r = c.getBoundingClientRect();
+          var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+          c.style.setProperty('--ry', ((px - .5) * 4.5).toFixed(2) + 'deg');
+          c.style.setProperty('--rx', ((.5 - py) * 3.2).toFixed(2) + 'deg');
+          c.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+          c.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+        });
+        c.addEventListener('pointerleave', function(){
+          c.style.setProperty('--ry', '0deg'); c.style.setProperty('--rx', '0deg');
+        });
+      });
+    }
+
+    // 回到顶部
+    var btn = document.createElement('button');
+    btn.id='toTop'; btn.type='button'; btn.textContent='↑'; btn.title='回到顶部';
+    btn.addEventListener('click', function(){ window.scrollTo({top:0, behavior: reduce ? 'auto' : 'smooth'}); });
+    document.body.appendChild(btn);
+    var onScroll = function(){ btn.classList.toggle('show', (window.scrollY || 0) > 400); };
+    window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
   }catch(e){}
 })();
 </script>
