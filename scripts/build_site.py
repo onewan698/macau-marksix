@@ -842,6 +842,7 @@ guest = {
                "mult": Z_MULT, "stat": _z_stat, "status": _z_status, "log": _z_log,
                "compare": _z_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
     "planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": B_ENTRY, "entry20": 0, "mult": 1.35, "first": B_ENTRY + 1,
+               "next_date": _nd_date, "next_expect": _nd_expect,
                "stat": _b_stat, "status": _b_status, "log": _b_log} if _b_picks_next else None),
     "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20, "first": 4,
                 "mult": 3.7, "stat": _t_stat, "status": _t_status, "log": _t_log,
@@ -987,6 +988,7 @@ HTML = r"""<!DOCTYPE html>
     <h2>20 号特码方案</h2>
     <div class="legend" style="margin-bottom:8px">20 个号全押（每号均注），1 赔 47 → 净赚 1.35 倍；保本线 42.55%，实测约 40.8%，期望 −4%。<br>阶梯按「中一次净赚 500」倒推：370 → 645 → 1,120 → 1,950 → 3,395（止损 7,480），连黑 9 期进场</div>
     <div id="planB"></div>
+    <div id="planBLedger" style="margin-top:10px"></div>
   </div>
 
   <div id="p4Wrap"></div>
@@ -1432,6 +1434,30 @@ function renderPlan(elId,p,label){
   if(G.plan10 && G.plan10.picks){ chips('p10c', G.plan10.picks); }
 })();
 renderPlan('planB',G.planB,'20 号');
+
+// ---- 20 号方案 明细 ----
+(function(){
+  var p=G.planB; if(!p)return;
+  var st=p.status;
+  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>20 号策略</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
+  var _fire=(st.mode!=='bet'&&(st.misses20||0)>=(st.need20||0));
+  var pst,amt,pres;
+  if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else if(_fire){ pst='买入（第 '+p.first+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+  L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
+     '</td><td style="color:#d9a441">待开</td><td class="muted">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+  p.log.slice().reverse().forEach(function(r){
+    var lv=r.level?('第 '+r.level+' 期'):'观察';
+    var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
+      :'<span class="muted">不买</span>';
+    L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
+       '<td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+       '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
+  });
+  document.getElementById('planBLedger').innerHTML=L+'</table>';
+})();
+
 
 
 
