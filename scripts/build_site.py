@@ -734,6 +734,83 @@ try:
 except Exception:
     _z4 = None
 
+# ---- 四连肖 Top3（平注 20 元，赔率 1:30）----
+P4_ENTRY = 12
+P4_STAKE = 20
+P4_ODDS = 30
+_P4X = [("鼠", "虎", "蛇", "猪"), ("鼠", "兔", "蛇", "狗"), ("鼠", "虎", "蛇", "羊")]
+_p4x = None
+try:
+    _yi6 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
+    _zs6 = [set(d["zodiacs"]) | {d["special_zodiac"]} for d in draws[30:]]
+    _d6 = [d["openTime"][:10] for d in draws[30:]]
+    _ex6 = [d["expect"] for d in draws[30:]]
+    _sp6 = [d["special"] for d in draws[30:]]
+    def _sim4(trio, entry):
+        _s = set(trio)
+        _lvl = None
+        _prev = 0
+        _bank = 0.0
+        _bets = _wins = _ent = 0
+        _peak = _dd = 0.0
+        for _i in range(len(_zs6)):
+            _h = _s <= _zs6[_i]
+            if _lvl is None and _prev >= entry:
+                _lvl = 0
+                _ent += 1
+            if _lvl is not None:
+                _bets += 1
+                if _h:
+                    _bank += P4_ODDS * P4_STAKE
+                    _wins += 1
+                    _lvl = None
+                else:
+                    _bank -= P4_STAKE
+            _prev = 0 if _h else _prev + 1
+            _peak = max(_peak, _bank)
+            _dd = max(_dd, _peak - _bank)
+        return {"bank": round(_bank), "bets": _bets, "wins": _wins,
+                "dd": round(_dd), "ent": _ent}
+    _rows6 = []
+    for _t6 in _P4X:
+        _set6 = set(_t6)
+        _hits6 = [_set6 <= z for z in _zs6]
+        _cur6 = 0
+        for _x6 in reversed(_hits6):
+            if _x6:
+                break
+            _cur6 += 1
+        _lvl = None
+        _prev = 0
+        _log6 = []
+        _bank6 = 0.0
+        for _i in range(len(_zs6)):
+            _h = _hits6[_i]
+            if _lvl is None and _prev >= P4_ENTRY:
+                _lvl = 0
+            _st = P4_STAKE if _lvl is not None else 0
+            _pnl = (P4_ODDS * P4_STAKE if _h else -P4_STAKE) if _lvl is not None else 0
+            _fire = (_lvl is None and _prev >= P4_ENTRY)
+            _log6.append({"d": _d6[_i], "e": _ex6[_i], "s": _sp6[_i], "hit": _h,
+                          "level": (1 if _lvl is not None else None), "stake": _st,
+                          "pnl": _pnl, "fire": _fire})
+            if _lvl is not None and _h:
+                _lvl = None
+            _prev = 0 if _h else _prev + 1
+        _sweep = []
+        for _e in (0, 4, 6, 8, 10, 12, 15, 20):
+            _r = _sim4(_t6, _e)
+            _sweep.append({"e": _e, "bank": _r["bank"], "dd": _r["dd"], "bets": _r["bets"]})
+        _r12 = _sim4(_t6, P4_ENTRY)
+        _rows6.append({"trio": "/".join(_t6),
+                       "nums": [x for x in range(1, 50)
+                                if ORD[(_yi6 - (x - 1)) % 12] in _set6],
+                       "cur": _cur6, "log": _log6[-20:], "sweep": _sweep,
+                       "stat": _r12})
+    _p4x = {"entry": P4_ENTRY, "stake": P4_STAKE, "odds": P4_ODDS, "rows": _rows6}
+except Exception:
+    _p4x = None
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -873,6 +950,7 @@ guest = {
     "zl2": _zl2,
     "zl3": _zl3,
     "p4": _p4,
+    "p4x": _p4x,
     "z4": _z4,
     "sz": _sz,
     "planP": ({"trio": P_TRIO,
@@ -1649,6 +1727,51 @@ function renderPlan(elId,p,label){
   if(G.plan10 && G.plan10.picks){ chips('p10c', G.plan10.picks); }
 })();
 renderPlan('planB',G.planB,'20 号');
+
+
+// ---- 四连肖 Top3 卡 ----
+(function(){
+  var z=G.p4x; if(!z) return;
+  var wrap=document.getElementById('planArea');
+  if(!wrap) return;
+  var html='';
+  z.rows.forEach(function(r,idx){
+    var bet = r.cur >= z.entry;
+    var nowTxt = bet
+      ? '<b style="color:#d9a441">可以买：下一期 '+z.stake+' 元（连黑已满 '+z.entry+' 期）</b>'
+      : '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）';
+    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4X"':'')+' data-has="'+(bet?1:0)+'" style="margin-top:14px">'+
+      '<h2>四连肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
+      '<div class="legend" style="margin-bottom:8px">平注每期 '+z.stake+' 元（不倍投），赔率 1:'+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+ (r.stat.bank>=0?'+':'') + r.stat.bank +' 元 / 回撤 '+ r.stat.dd +' / 下注 '+ r.stat.bets +' 期</div>'+
+      '<div class="muted">'+nowTxt+'</div>'+
+      '<div class="muted" style="margin-top:8px">本期四肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
+      '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+    var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>四肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
+    var pst, amt, pres;
+    if(bet){ pst='买入'; amt=z.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+    L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+       '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+    r.log.slice().reverse().forEach(function(x){
+      var lv = x.level ? '第 1 期' : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
+      var res = x.level ? (x.hit ? '<span class="pos">命中 +'+(z.stake*z.odds)+'</span>' : '<span class="neg">没中 −'+z.stake+'</span>') : '<span class="muted">不买</span>';
+      L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
+         '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+         '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
+    });
+    L+='</table>';
+    var S='<div class="legend" style="margin-top:12px">进场门槛回测（平注 '+z.stake+' 元，赔率 1:'+z.odds+'）：</div>'+
+      '<table style="margin-top:6px"><tr><th>连黑门槛</th><th>下注期数</th><th>样本盈亏</th><th>最大回撤</th></tr>';
+    r.sweep.forEach(function(w){
+      S+='<tr'+(w.e===z.entry?' class="rownow"':'')+'><td class="num">'+w.e+' 期</td><td class="num">'+w.bets+'</td>'+
+         '<td class="num '+(w.bank>=0?'pos':'neg')+'">'+(w.bank>=0?'+':'')+w.bank+'</td><td class="num">'+w.dd+'</td></tr>';
+    });
+    S+='</table>';
+    html+=L+S+'</div>';
+  });
+  if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); }
+  else { wrap.innerHTML += html; }
+})();
 
 // ---- 整站跟踪 ----
 (function(){
