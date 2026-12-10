@@ -581,7 +581,7 @@ function renderPlan(elId,p,label){
     if(st.mode==='bet'){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期 '+st.stake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 31 期 '+z.lad[0]+' 元</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 30 期进场）'; }
-    html+='<div class="card" data-plan="1" data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
+    html+='<div class="card reveal" data-plan="1" data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
       '<div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 60 → 70 → 80 → 90（每期 +10），单轮最多亏 350</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期三肖连：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
@@ -621,7 +621,7 @@ function renderPlan(elId,p,label){
     if(betting){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+last.level+' 期 '+last.stake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(z.entry+1)+' 期 '+r.lad[0]+' 元</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）'; }
-    html+='<div class="card" data-plan="1" data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
+    html+='<div class="card reveal" data-plan="1" data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
       '<div class="legend" style="margin-bottom:8px">阶梯 '+r.lad.join(' → ')+'（每号 '+r.per.join('/')+'），止损 '+r.stop.toLocaleString()+
       '；样本命中 '+r.rate+'%（保本 '+r.be+'%）</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
