@@ -1002,6 +1002,7 @@ HTML = r"""<!DOCTYPE html>
   <div class="card" style="margin-top:14px">
     <h2>🥇 10 号特码方案</h2>
     <div class="legend" style="margin-bottom:8px">唯一命中率明显高于保本线的方案：实测 24.4% vs 保本 21.28%（样本年化 +7,194）</div>
+    <div class="muted" id="pTStatus" style="margin-top:2px"></div>
     <div class="muted">本期参考 10 号</div>
     <div class="chips" id="p10c" style="margin-top:6px"></div>
     <div id="planLedger" style="margin-top:10px"></div>
@@ -1010,6 +1011,7 @@ HTML = r"""<!DOCTYPE html>
   <div class="card" style="margin-top:14px">
     <h2>20 号特码方案</h2>
     <div class="legend" style="margin-bottom:8px">20 个号全押（每号均注），1 赔 47 → 净赚 1.35 倍；保本线 42.55%，实测约 40.8%，期望 −4%。<br>阶梯按「中一次净赚 500」倒推：370 → 645 → 1,120 → 1,950 → 3,395（止损 7,480），连黑 5 期进场</div>
+    <div class="muted" id="pBStatus" style="margin-top:2px"></div>
     <div id="planB"></div>
     <div id="planBLedger" style="margin-top:10px"></div>
   </div>
@@ -1457,6 +1459,33 @@ function renderPlan(elId,p,label){
   if(G.plan10 && G.plan10.picks){ chips('p10c', G.plan10.picks); }
 })();
 renderPlan('planB',G.planB,'20 号');
+
+// ---- 10号 / 20号 状态提示 ----
+(function(){
+  function paint(id, p, is10){
+    var el=document.getElementById(id); if(!el||!p)return;
+    var st=p.status||{};
+    var need10=st.need||0, need20=st.need20||0;
+    var m10=st.misses||0, m20=st.misses20||0;
+    var lad0=(p.lad&&p.lad[0])||0;
+    var txt, color='#8b93a1';
+    if(st.mode==='bet'){
+      txt='下注中 · 第 '+st.level+' 期 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(is10?3.7:1.35))+' 元）';
+      color='#d9a441';
+    } else if(m10>=need10 && m20>=need20){
+      txt='可以买：下一期第 '+(p.first||6)+' 期 '+lad0+' 元';
+      color='#d9a441';
+    } else {
+      txt = is10
+        ? ('观察中｜10 号连黑 '+m10+' 期（需 ≥'+need10+'）/ 20 号连黑 '+m20+' 期（需 ≥'+need20+'）→ 进场第 '+(p.first||6)+' 期 '+lad0+' 元')
+        : ('观察中｜20 号连黑 '+m20+' 期（满 '+need20+' 期进场，第 '+(p.first||6)+' 期 '+lad0+' 元）');
+    }
+    el.innerHTML='<span style="color:'+color+'">'+txt+'</span>';
+  }
+  paint('pTStatus', G.plan10, true);
+  paint('pBStatus', G.planB, false);
+})();
+
 
 // ---- 20 号方案 明细 ----
 (function(){
