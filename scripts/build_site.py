@@ -256,6 +256,7 @@ def _sim_zodiac(entry, start=30):
 P_LAD = [50, 55, 60, 65, 75]
 P_ENTRY = 6
 P_MULT = 10.0
+P_TRIO = ["蛇", "马", "狗"]
 
 
 def _sim_ping(entry, start=30):
@@ -266,11 +267,11 @@ def _sim_ping(entry, start=30):
     peak = dd = 0.0
     eq = []
     log = []
+    _tset = set(P_TRIO)
     for i in range(start, len(draws)):
         ds = draws[i]["openTime"][:10]
-        trio = _trio_of(ds)
         zs = set(draws[i]["zodiacs"]) | {draws[i]["special_zodiac"]}
-        hit = set(trio) <= zs
+        hit = _tset <= zs
         if lvl is None and prev >= entry:
             lvl = 0
             entries += 1
@@ -568,7 +569,9 @@ guest = {
     "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
     "zl": _zl,
     "sz": _sz,
-    "planP": ({"trio": _z_trio, "nums": _z_nums, "lad": P_LAD, "entry": P_ENTRY,
+    "planP": ({"trio": P_TRIO,
+               "nums": [x for x in range(1, 50)
+                        if ORD[(ZIDX[_yz_of(_nd_date)] - (x - 1)) % 12] in P_TRIO], "lad": P_LAD, "entry": P_ENTRY,
                "mult": P_MULT, "stat": _p_stat, "status": _p_status, "log": _p_log,
                "compare": _p_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
     "planZ": ({"trio": _z_trio, "nums": _z_nums, "lad": Z_LAD, "entry": Z_ENTRY,
