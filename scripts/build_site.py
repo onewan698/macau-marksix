@@ -1398,6 +1398,7 @@ HTML = r"""<!DOCTYPE html>
     <h2>整站跟踪 · 自 2026-12-10 起严格按提示买卖</h2>
     <div class="legend" id="tkSum"></div>
     <div id="tkTable" style="margin-top:10px"></div>
+    <div class="legend" id="tkNote" style="margin-top:10px"></div>
   </div>
 
 <script>
