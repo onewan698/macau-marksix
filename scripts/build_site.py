@@ -1008,6 +1008,8 @@ HTML = r"""<!DOCTYPE html>
     .card table td:nth-child(6)::before{content:"金额 "}
     .card table td:nth-child(7)::before{content:"结果 "}
     .card table td:nth-child(7){grid-column:1 / -1}
+    .card.collapsed .tblWrap{max-height:none !important;overflow:visible}
+    .card.collapsed table tr:nth-child(n+5){display:none}
     .kpi{flex-wrap:wrap}
     .grid{gap:10px;margin-top:10px}
     .card[style*="margin-top:14px"]{margin-top:10px !important}
