@@ -902,15 +902,19 @@ function renderPV(){
 
 // ---- 数据经接口加载（防抓取：短时签名票据 + IP 绑定）----
 (function(){
-  var API = "https://macau-api.a53010698.workers.dev";
+  var API = "";
   function j(u){
     return fetch(u, {cache:"no-store", credentials:"omit"}).then(function(r){
       if(!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     });
   }
+  function fallback(){
+    return j(API + "/payload.json");
+  }
   j(API + "/api/ticket")
     .then(function(t){ return j(API + "/api/data?t=" + t.t + "&sig=" + t.sig); })
+    .catch(function(){ return fallback(); })
     .then(function(d){
       if(!d || !d.latest) throw new Error("payload invalid");
       G = d;
