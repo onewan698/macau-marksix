@@ -829,7 +829,7 @@ P3F_ENTRY = 10
 P3F_BASE = 20
 P3F_STEP = 20
 P3F_ODDS = 10
-_P3F = [("鼠", "虎", "蛇", "鸡"), ("鼠", "虎", "蛇", "猴"), ("牛", "蛇", "马", "羊")]
+_P3F = [(("鼠", "虎", "蛇", "鸡"), 15), (("鼠", "虎", "蛇", "猴"), 10), (("牛", "蛇", "马", "羊"), 10)]
 _p3f = None
 try:
     _yi7 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
@@ -877,7 +877,8 @@ try:
                 "dd": round(_dd), "ent": _ent, "maxstake": _mx}
 
     _rows7 = []
-    for _t7 in _P3F:
+    for _pair7 in _P3F:
+        _t7, _en7 = _pair7
         _set7 = set(_t7)
         _hits7 = [len(_set7 & z) >= 3 for z in _zs7]
         _cur7 = 0
@@ -898,13 +899,13 @@ try:
         for _i in range(len(_zs7)):
             _z = _zs7[_i]
             _h = _hits7[_i]
-            if _lvl is None and _prev >= P3F_ENTRY:
+            if _lvl is None and _prev >= _en7:
                 _lvl = 0
             _cost = _cost3(_lvl) if _lvl is not None else 0
             _pnl = 0
             if _lvl is not None:
                 _pnl = (P3F_ODDS * (_cost // 4) * _hitn3(_t7, _z) - _cost) if _h else -_cost
-            _fire = (_lvl is None and _prev >= P3F_ENTRY)
+            _fire = (_lvl is None and _prev >= _en7)
             _log7.append({"d": _d7[_i], "e": _e7[_i], "s": _s7[_i], "hit": _h,
                           "lv": (_lvl + 1) if _lvl is not None else None,
                           "stake": _cost, "pnl": _pnl, "fire": _fire})
@@ -914,8 +915,8 @@ try:
         _rows7.append({"trio": "/".join(_t7),
                        "nums": [x for x in range(1, 50)
                                 if ORD[(_yi7 - (x - 1)) % 12] in _set7],
-                       "cur": _cur7, "maxk": _mx7, "log": _log7[-20:],
-                       "stat": _sim3f(_t7, P3F_ENTRY)})
+                       "cur": _cur7, "maxk": _mx7, "entry": _en7, "log": _log7[-20:],
+                       "stat": _sim3f(_t7, _en7)})
     _p3f = {"entry": P3F_ENTRY, "base": P3F_BASE, "step": P3F_STEP,
             "odds": P3F_ODDS, "rows": _rows7}
 except Exception:
@@ -1894,7 +1895,7 @@ renderPlan('planB',G.planB,'20 号');
   z.rows.forEach(function(r,idx){
     var last = r.log.length ? r.log[r.log.length-1] : null;
     var betting = !!(last && last.lv && !last.hit);
-    var fire = r.cur >= z.entry;
+    var fire = r.cur >= (r.entry||z.entry);
     var nextCost = betting ? (z.base + z.step * last.lv) : z.base;
     var has = (betting || fire) ? 1 : 0;
     var nowTxt;
@@ -1903,11 +1904,11 @@ renderPlan('planB',G.planB,'20 号');
     } else if(fire){
       nowTxt = '<b style="color:#d9a441">可以买：下一期 '+z.base+' 元（连黑已满 '+z.entry+' 期）</b>';
     } else {
-      nowTxt = '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）｜最长连黑 '+r.maxk+' 期';
+      nowTxt = '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+(r.entry||z.entry)+' 期进场）｜最长连黑 '+r.maxk+' 期';
     }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP3F"':'')+' data-has="'+has+'" style="margin-top:14px">'+
       '<h2>复式三肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元（4 组三肖均分），1 赔 '+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单期 '+r.stat.maxstake+'</div>'+
+      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元（4 组三肖均分），1 赔 '+z.odds+'；连黑 '+(r.entry||z.entry)+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单期 '+r.stat.maxstake+'</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期四肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
