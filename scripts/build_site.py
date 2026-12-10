@@ -922,6 +922,12 @@ HTML = r"""<!DOCTYPE html>
   .login button{background:var(--gold);border:none;border-radius:8px;color:#1a1200;font-weight:700;padding:10px 18px;font-size:14px;margin-left:8px;cursor:pointer}
   #wm{position:fixed;right:10px;bottom:8px;font-size:11px;color:#555d6d;pointer-events:none;z-index:99}
   #mask{position:fixed;inset:0;display:none}
+
+  /* ---- 方案卡片折叠（多米诺）---- */
+  .card h2{cursor:pointer}
+  .card h2 .foldTip{font-size:12px;font-weight:400;color:#8b93a1;margin-left:8px}
+  .card.collapsed table tr:nth-child(n+5){display:none}
+  .card.collapsed .foldHead{border-bottom:1px dashed #262b36;padding-bottom:6px;margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -1447,6 +1453,39 @@ function renderPV(){
     el.textContent='本站累计访问 '+(d.value||0)+' 次';
   }).catch(function(){});
 }
+
+// ---- 方案卡片折叠：默认只露 3 天，点标题展开，展开新的自动收起上一个 ----
+(function(){
+  if(typeof document.querySelectorAll !== 'function' || typeof document.querySelector !== 'function') return;
+  function cards(){ return [].slice.call(document.querySelectorAll('.card')).filter(function(c){ return c.querySelector && c.querySelector('table'); }); }
+  function setState(c, open){
+    var t = c.querySelector ? c.querySelector('table') : null;
+    var n = t ? t.querySelectorAll('tr').length - 1 : 0;
+    c.classList.toggle('open', open);
+    c.classList.toggle('collapsed', !open);
+    var h = c.querySelector ? c.querySelector('h2') : null; if(!h) return;
+    var tip = h.querySelector('.foldTip');
+    if(!tip){ tip = document.createElement('span'); tip.className='foldTip'; h.appendChild(tip); }
+    tip.textContent = open ? '▴ 收起（共 '+n+' 期）' : '▾ 展开全部（共 '+n+' 期）';
+  }
+  function init(){
+    var list = cards();
+    list.forEach(function(c){
+      setState(c, false);
+      var h = c.querySelector ? c.querySelector('h2') : null;
+      if(h && !h.__bound){
+        h.__bound = true;
+        h.addEventListener('click', function(){
+          var isOpen = c.classList.contains('open');
+          cards().forEach(function(o){ setState(o, false); });
+          if(!isOpen) setState(c, true);
+        });
+      }
+    });
+    return list;
+  }
+  init();
+})();
 </script>
 </body>
 </html>
