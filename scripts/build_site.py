@@ -1065,6 +1065,10 @@ HTML = r"""<!DOCTYPE html>
   }
 
   /* ---- 亮色主题微调 ---- */
+  body{background:radial-gradient(900px 520px at 8% -12%, rgba(37,99,235,.10), transparent 62%),
+       radial-gradient(820px 520px at 96% -8%, rgba(180,128,26,.08), transparent 58%), #f5f8fe !important;
+       color:#172033}
+  body::before{opacity:.9}
   .card{background:linear-gradient(180deg,#ffffff,#fbfdff);border:1px solid #e3e9f3;
         box-shadow:0 12px 30px -24px rgba(23,43,77,.6), inset 0 1px 0 #fff}
   .card:hover{border-color:#c7d7f2;box-shadow:0 16px 36px -26px rgba(23,43,77,.7)}
