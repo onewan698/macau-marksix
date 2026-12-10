@@ -1093,9 +1093,48 @@ HTML = r"""<!DOCTYPE html>
   .foldTip{transition:color .2s}
   .card h2:hover .foldTip{color:#1e4fbf}
   #toTop{box-shadow:0 8px 18px -10px rgba(23,43,77,.5)}
+
+  /* ---- 载入遮罩 / 骨架 ---- */
+  #bootMask{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#f8fbff,#eef4fd);transition:opacity .35s ease}
+  #bootMask.hide{opacity:0;pointer-events:none}
+  .bootCard{display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 34px;
+    background:#fff;border:1px solid #e3e9f3;border-radius:18px;box-shadow:0 20px 50px -30px rgba(23,43,77,.6)}
+  .bootTxt{color:#5f6b7f;font-size:13px}
+  .spinner{width:30px;height:30px;border-radius:50%;border:3px solid #dbe6f7;border-top-color:#2563eb;
+    animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .bootErr{color:#d93a3a;font-size:14px;margin-bottom:6px}
+  .bootBtn{margin-top:4px;border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:10px;
+    padding:8px 18px;font-size:14px;cursor:pointer}
+  .bootBtn:hover{background:#1d4ed8}
+
+  /* ---- 最新开奖两栏 ---- */
+  .latestGrid{display:grid;grid-template-columns:1.12fr .88fr;gap:22px;align-items:start}
+  .latestSide{border-left:1px dashed #dfe7f4;padding-left:22px}
+  .sideLabel{font-size:12px;color:#6b7789;letter-spacing:.3px}
+  .countdown{margin-top:6px;font-size:13px;color:#4a566b}
+  .countdown b{color:#b4801a}
+  @media (max-width:820px){
+    .latestGrid{grid-template-columns:1fr;gap:16px}
+    .latestSide{border-left:0;border-top:1px dashed #dfe7f4;padding-left:0;padding-top:14px}
+  }
+  /* ---- 折叠提示胶囊 ---- */
+  .card .foldTip{position:absolute;top:16px;right:16px;margin:0;padding:3px 10px;border-radius:999px;
+    border:1px solid #dbe4f3;background:#f4f8ff;color:#5b6b86;font-size:11px;line-height:1.6;
+    transition:background .2s,color .2s,border-color .2s}
+  .card:hover .foldTip{background:#e8f0fd;border-color:#c7d7f2;color:#1e4fbf}
+  .card h2{padding-right:104px}
+  @media (max-width:640px){ .card h2{padding-right:0} .card .foldTip{position:static;display:inline-block;margin-top:6px} }
 </style>
 </head>
 <body>
+<div id="bootMask">
+  <div class="bootCard">
+    <div class="spinner"></div>
+    <div class="bootTxt">正在加载数据…</div>
+  </div>
+</div>
 <div class="wrap">
   <header>
     <h1>数据档案馆</h1>
@@ -1103,10 +1142,15 @@ HTML = r"""<!DOCTYPE html>
 
     <div class="card" style="margin-top:14px">
     <h2>最新开奖</h2>
-    <div id="latest"></div>
-    <div class="muted" style="margin-top:14px;border-top:1px dashed #262b36;padding-top:10px">下一期参考（纯统计娱乐）</div>
-    <div class="chips" id="pFlag" style="margin-top:6px"></div>
-    <div class="muted" style="margin-top:12px;border-top:1px dashed #262b36;padding-top:8px">⏱ 距下期开奖 · 每天 <b style="color:#d9a441">21:32:50</b> 本站自动刷新：<b id="cd" style="color:#d9a441">--:--:--</b></div>
+    <div class="latestGrid">
+      <div id="latest"></div>
+      <div class="latestSide">
+        <div class="sideLabel">下一期参考（纯统计娱乐）</div>
+        <div class="chips" id="pFlag" style="margin-top:8px"></div>
+        <div class="sideLabel" style="margin-top:18px">距下期开奖</div>
+        <div class="countdown">每天 <b>21:32:50</b> 开奖 · 本站自动刷新 <b id="cd">--:--:--</b></div>
+      </div>
+    </div>
   </div>
 
   <div id="planArea">
@@ -1723,8 +1767,8 @@ function renderPV(){
       }
       var h=c.querySelector?c.querySelector('h2'):null;
       if(h){
-        var tip=h.querySelector('.foldTip');
-        if(!tip){ tip=document.createElement('span'); tip.className='foldTip'; h.appendChild(tip); }
+        var tip=c.querySelector('.foldTip');
+        if(!tip){ tip=document.createElement('span'); tip.className='foldTip'; c.appendChild(tip); }
         var n=t? t.querySelectorAll('tr').length-1 : 0;
         tip.textContent = open ? ' ▴ 收起（共 '+n+' 期）' : ' ▾ 展开全部（共 '+n+' 期）';
       }
@@ -1835,10 +1879,16 @@ function renderPV(){
       if(!d || !d.latest) throw new Error("payload invalid");
       G = d;
       __bootG();
+      var _m = document.getElementById("bootMask");
+      if(_m && _m.classList){ _m.classList.add("hide"); setTimeout(function(){ if(_m.parentNode) _m.parentNode.removeChild(_m); }, 400); }
     })
     .catch(function(e){
-      var el = document.getElementById("latest");
-      if(el){ el.innerHTML = '<div class="muted" style="padding:8px 0">数据加载失败（' + e.message + '），请刷新重试</div>'; }
+      var m = document.getElementById("bootMask");
+      if(m){
+        m.innerHTML = '<div class="bootCard"><div class="bootErr">数据加载失败</div>' +
+          '<div class="bootTxt">' + (e && e.message ? e.message : '网络异常') + '</div>' +
+          '<button class="bootBtn" onclick="location.reload()">重新加载</button></div>';
+      }
     });
 })();
 </script>
