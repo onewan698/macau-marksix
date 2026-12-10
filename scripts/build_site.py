@@ -655,6 +655,64 @@ try:
 except Exception:
     _p4 = None
 
+# ---- 三肖中特命中率前 4 组合 ----
+_Z4_TRIOS = [("虎", "龙", "羊"), ("虎", "蛇", "羊"), ("虎", "龙", "蛇"), ("鼠", "虎", "羊")]
+_z4 = None
+try:
+    _yi5 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
+    _sz5 = [d["special_zodiac"] for d in draws[30:]]
+    _z4rows = []
+    for _t5 in _Z4_TRIOS:
+        _set5 = set(_t5)
+        _h5 = [z in _set5 for z in _sz5]
+        _cov5 = sum(5 if ZIDX[z] == _yi5 else 4 for z in _t5)
+        _per5 = []
+        _cum5 = 0
+        for _j in range(5):
+            _k = int(-((500 + _cum5) // -(47 - _cov5)))
+            if _k < 1:
+                _k = 1
+            _per5.append(_k)
+            _cum5 += _cov5 * _k
+        _lad5 = [_cov5 * k for k in _per5]
+        _cur5 = 0
+        for _x in reversed(_h5):
+            if _x:
+                break
+            _cur5 += 1
+        _lvl = None
+        _prev = 0
+        _log5 = []
+        for _i5, _x in enumerate(_h5):
+            if _lvl is None and _prev >= 4:
+                _lvl = 0
+            _lv = None
+            _st5 = 0
+            if _lvl is not None:
+                _lv = _lvl + 5
+                _st5 = _lad5[_lvl]
+                if _x:
+                    _lvl = None
+                else:
+                    _lvl += 1
+                    if _lvl >= 5:
+                        _lvl = None
+            _prev = 0 if _x else _prev + 1
+            _d5 = draws[30 + _i5]
+            _log5.append({"d": _d5["openTime"][:10], "e": _d5["expect"], "s": _d5["special"],
+                          "hit": _x, "level": _lv, "stake": _st5,
+                          "pnl": (round(_st5 * (47.0 / _cov5 - 1)) if (_lv and _x) else -_st5),
+                          "fire": (_lv is None and _prev >= 4)})
+        _z4rows.append({"trio": "/".join(_t5), "cov": _cov5, "lad": _lad5, "per": _per5,
+                        "stop": sum(_lad5),
+                        "rate": round(100.0 * sum(_h5) / len(_h5), 2),
+                        "be": round(100.0 * _cov5 / 47, 2),
+                        "nums": [x for x in range(1, 50) if ORD[(_yi5 - (x - 1)) % 12] in _set5],
+                        "cur": _cur5, "log": _log5[-20:]})
+    _z4 = {"rows": _z4rows, "entry": 4}
+except Exception:
+    _z4 = None
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -773,6 +831,7 @@ guest = {
     "zl2": _zl2,
     "zl3": _zl3,
     "p4": _p4,
+    "z4": _z4,
     "sz": _sz,
     "planP": ({"trio": P_TRIO,
                "nums": [x for x in range(1, 50)
@@ -907,12 +966,7 @@ HTML = r"""<!DOCTYPE html>
 
   <div id="p4Wrap"></div>
 
-  <div class="card" style="margin-top:14px">
-    <h2>🥉 三肖中特方案（马 / 蛇 / 龙）</h2>
-    <div class="legend" style="margin-bottom:8px">阶梯 195 → 273 → 377 → 520 → 715（每号 15/21/29/40/55），止损 2,080；样本命中 32.2%（保本 27.66%）</div>
-    <div id="zPicks" class="muted"></div>
-    <div id="zLedger" style="margin-top:12px"></div>
-  </div>
+  <div id="z4Wrap"></div>
 
   <div class="card" style="margin-top:14px">
     <h2>三连肖 · 220 组回测（哪些可以买）</h2>
@@ -1260,30 +1314,7 @@ function renderPlan(elId,p,label){
   el.innerHTML=s;
 }
 
-// ---- 三肖方案（中特）----
-(function(){
-  var p=G.planZ; if(!p)return;
-  var st=p.status;
-  document.getElementById('zPicks').innerHTML='本期三肖：<b style="color:#d9a441">'+p.trio.join(' / ')+'</b>（'+p.nums.length+' 个号）<div class="chips" style="margin-top:6px">'+
-    p.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
-  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
-  var _fire=(st.mode!=='bet'&&st.misses>=st.need);
-  var pst,amt,pres;
-  if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
-  else if(_fire){ pst='买入（第 '+(p.entry+1)+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
-  else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
-  L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
-     '</td><td style="color:#d9a441">待开</td><td>'+p.trio.join('/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
-  p.log.slice().reverse().forEach(function(r){
-    var lv=r.level?('第 '+r.level+' 期'):'观察';
-    var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
-      :'<span class="muted">不买</span>';
-    L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
-       '<td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
-       '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
-  });
-  document.getElementById('zLedger').innerHTML=L+'</table>';
-})();
+
 
 
 
@@ -1373,6 +1404,44 @@ function renderPlan(elId,p,label){
     r.log.slice().reverse().forEach(function(x){
       var lv=x.level?('第 '+x.level+' 期'):'观察';
       var res=x.level?(x.hit?'<span class="pos">命中 +'+(x.stake*10)+'</span>':'<span class="neg">没中 −'+x.stake+'</span>')
+        :(x.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>':'<span class="muted">不买</span>');
+      L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
+         '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+         '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
+    });
+    html+=L+'</table></div>';
+  });
+  wrap.innerHTML=html;
+})();
+
+// ---- 三肖中特 前4组合 ----
+(function(){
+  var z=G.z4; if(!z)return;
+  var wrap=document.getElementById('z4Wrap');
+  var html='';
+  z.rows.forEach(function(r){
+    var last=r.log[r.log.length-1];
+    var fire=last.fire, betting=last.level;
+    var nowTxt;
+    if(betting){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+last.level+' 期 '+last.stake+' 元</b>'; }
+    else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(z.entry+1)+' 期 '+r.lad[0]+' 元</b>'; }
+    else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）'; }
+    html+='<div class="card" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
+      '<div class="legend" style="margin-bottom:8px">阶梯 '+r.lad.join(' → ')+'（每号 '+r.per.join('/')+'），止损 '+r.stop.toLocaleString()+
+      '；样本命中 '+r.rate+'%（保本 '+r.be+'%）</div>'+
+      '<div class="muted">'+nowTxt+'</div>'+
+      '<div class="muted" style="margin-top:8px">本期三肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
+      '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+    var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
+    var pst,amt,pres;
+    if(betting){ pst='第 '+last.level+' 期'; amt=last.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else if(fire){ pst='买入（第 '+(z.entry+1)+' 期）'; amt=r.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+    L+='<tr style="background:#20242e"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+       '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+    r.log.slice().reverse().forEach(function(x){
+      var lv=x.level?('第 '+x.level+' 期'):'观察';
+      var res=x.level?(x.hit?'<span class="pos">命中 +'+x.pnl+'</span>':'<span class="neg">没中 −'+x.stake+'</span>')
         :(x.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>':'<span class="muted">不买</span>');
       L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
          '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
