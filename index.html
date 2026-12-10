@@ -735,32 +735,41 @@ function renderPlan(elId,p,label){
 renderPlan('planB',G.planB,'20 号');
 
 
-// ---- 四连肖 Top3 卡 ----
+// ---- 四连肖 Top3 卡（递增注额）----
 (function(){
   var z=G.p4x; if(!z) return;
-  var wrap=document.getElementById('planArea');
-  if(!wrap) return;
+  var wrap=document.getElementById('planArea'); if(!wrap) return;
   var html='';
   z.rows.forEach(function(r,idx){
-    var bet = r.cur >= z.entry;
-    var nowTxt = bet
-      ? '<b style="color:#d9a441">可以买：下一期 '+z.stake+' 元（连黑已满 '+z.entry+' 期）</b>'
-      : '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）';
-    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4X"':'')+' data-has="'+(bet?1:0)+'" style="margin-top:14px">'+
+    var last = r.log.length ? r.log[r.log.length-1] : null;
+    var betting = !!(last && last.lv && !last.hit);
+    var fire = r.cur >= z.entry;
+    var nextStake = betting ? (z.base + z.step * last.lv) : z.base;
+    var has = (betting || fire) ? 1 : 0;
+    var nowTxt;
+    if(betting){
+      nowTxt = '<b style="color:#d9a441">下注中 · 第 '+(last.lv+1)+' 期 '+nextStake+' 元（中则净赚 '+(z.odds*nextStake)+'）</b>';
+    } else if(fire){
+      nowTxt = '<b style="color:#d9a441">可以买：下一期 '+z.base+' 元（连黑已满 '+z.entry+' 期）</b>';
+    } else {
+      nowTxt = '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）';
+    }
+    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4X"':'')+' data-has="'+has+'" style="margin-top:14px">'+
       '<h2>四连肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">平注每期 '+z.stake+' 元（不倍投），赔率 1:'+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+ (r.stat.bank>=0?'+':'') + r.stat.bank +' 元 / 回撤 '+ r.stat.dd +' / 下注 '+ r.stat.bets +' 期</div>'+
+      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元（不设上限），赔率 1:'+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单注 '+r.stat.maxstake+'</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期四肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
     var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>四肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
     var pst, amt, pres;
-    if(bet){ pst='买入'; amt=z.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    if(betting){ pst='第 '+(last.lv+1)+' 期'; amt=nextStake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else if(fire){ pst='买入（第 1 期）'; amt=z.base; pres='<span style="color:#d9a441">待开奖</span>'; }
     else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
     L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
        '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
     r.log.slice().reverse().forEach(function(x){
-      var lv = x.level ? '买入' : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
-      var res = x.level ? (x.hit ? '<span class="pos">命中 +'+(z.stake*z.odds)+'</span>' : '<span class="neg">没中 −'+z.stake+'</span>') : '<span class="muted">不买</span>';
+      var lv = x.lv ? ('第 '+x.lv+' 期') : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
+      var res = x.lv ? (x.hit ? '<span class="pos">命中 +'+x.pnl+'</span>' : '<span class="neg">没中 −'+x.stake+'</span>') : '<span class="muted">不买</span>';
       L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
          '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
          '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
@@ -771,7 +780,6 @@ renderPlan('planB',G.planB,'20 号');
   if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); }
   else { wrap.innerHTML += html; }
 })();
-
 
 // ---- 复式三肖 3 张卡 ----
 (function(){

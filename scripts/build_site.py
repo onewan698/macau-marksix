@@ -735,9 +735,10 @@ try:
 except Exception:
     _z4 = None
 
-# ---- 四连肖 Top3（平注 20 元，赔率 1:30）----
-P4_ENTRY = 20
-P4_STAKE = 20
+# ---- 四连肖 Top3（20 元起、每期 +5，连黑 40 期进场）----
+P4_ENTRY = 40
+P4_BASE = 20
+P4_STEP = 5
 P4_ODDS = 30
 _P4X = [("鼠", "虎", "蛇", "猪"), ("鼠", "兔", "蛇", "狗"), ("鼠", "虎", "蛇", "羊")]
 _p4x = None
@@ -747,6 +748,10 @@ try:
     _d6 = [d["openTime"][:10] for d in draws[30:]]
     _ex6 = [d["expect"] for d in draws[30:]]
     _sp6 = [d["special"] for d in draws[30:]]
+
+    def _stake4(lv):
+        return P4_BASE + P4_STEP * lv
+
     def _sim4(trio, entry):
         _s = set(trio)
         _lvl = None
@@ -754,24 +759,29 @@ try:
         _bank = 0.0
         _bets = _wins = _ent = 0
         _peak = _dd = 0.0
+        _mx = 0
         for _i in range(len(_zs6)):
             _h = _s <= _zs6[_i]
             if _lvl is None and _prev >= entry:
                 _lvl = 0
                 _ent += 1
             if _lvl is not None:
+                _st = _stake4(_lvl)
                 _bets += 1
+                _mx = max(_mx, _st)
                 if _h:
-                    _bank += P4_ODDS * P4_STAKE
+                    _bank += P4_ODDS * _st
                     _wins += 1
                     _lvl = None
                 else:
-                    _bank -= P4_STAKE
+                    _bank -= _st
+                    _lvl += 1
             _prev = 0 if _h else _prev + 1
             _peak = max(_peak, _bank)
             _dd = max(_dd, _peak - _bank)
         return {"bank": round(_bank), "bets": _bets, "wins": _wins,
-                "dd": round(_dd), "ent": _ent}
+                "dd": round(_dd), "ent": _ent, "maxstake": _mx}
+
     _rows6 = []
     for _t6 in _P4X:
         _set6 = set(_t6)
@@ -784,31 +794,25 @@ try:
         _lvl = None
         _prev = 0
         _log6 = []
-        _bank6 = 0.0
         for _i in range(len(_zs6)):
             _h = _hits6[_i]
             if _lvl is None and _prev >= P4_ENTRY:
                 _lvl = 0
-            _st = P4_STAKE if _lvl is not None else 0
-            _pnl = (P4_ODDS * P4_STAKE if _h else -P4_STAKE) if _lvl is not None else 0
+            _st = _stake4(_lvl) if _lvl is not None else 0
+            _pnl = (P4_ODDS * _st) if (_lvl is not None and _h) else (-_st if _lvl is not None else 0)
             _fire = (_lvl is None and _prev >= P4_ENTRY)
             _log6.append({"d": _d6[_i], "e": _ex6[_i], "s": _sp6[_i], "hit": _h,
-                          "level": (1 if _lvl is not None else None), "stake": _st,
-                          "pnl": _pnl, "fire": _fire})
-            if _lvl is not None and _h:
-                _lvl = None
+                          "lv": (_lvl + 1) if _lvl is not None else None,
+                          "stake": _st, "pnl": _pnl, "fire": _fire})
+            if _lvl is not None:
+                _lvl = None if _h else _lvl + 1
             _prev = 0 if _h else _prev + 1
-        _sweep = []
-        for _e in (0, 4, 6, 8, 10, 12, 15, 20):
-            _r = _sim4(_t6, _e)
-            _sweep.append({"e": _e, "bank": _r["bank"], "dd": _r["dd"], "bets": _r["bets"]})
-        _r12 = _sim4(_t6, P4_ENTRY)
         _rows6.append({"trio": "/".join(_t6),
                        "nums": [x for x in range(1, 50)
                                 if ORD[(_yi6 - (x - 1)) % 12] in _set6],
-                       "cur": _cur6, "log": _log6[-20:], "sweep": _sweep,
-                       "stat": _r12})
-    _p4x = {"entry": P4_ENTRY, "stake": P4_STAKE, "odds": P4_ODDS, "rows": _rows6}
+                       "cur": _cur6, "log": _log6[-20:], "stat": _sim4(_t6, P4_ENTRY)})
+    _p4x = {"entry": P4_ENTRY, "base": P4_BASE, "step": P4_STEP,
+            "odds": P4_ODDS, "rows": _rows6}
 except Exception:
     _p4x = None
 
@@ -1826,32 +1830,41 @@ function renderPlan(elId,p,label){
 renderPlan('planB',G.planB,'20 号');
 
 
-// ---- 四连肖 Top3 卡 ----
+// ---- 四连肖 Top3 卡（递增注额）----
 (function(){
   var z=G.p4x; if(!z) return;
-  var wrap=document.getElementById('planArea');
-  if(!wrap) return;
+  var wrap=document.getElementById('planArea'); if(!wrap) return;
   var html='';
   z.rows.forEach(function(r,idx){
-    var bet = r.cur >= z.entry;
-    var nowTxt = bet
-      ? '<b style="color:#d9a441">可以买：下一期 '+z.stake+' 元（连黑已满 '+z.entry+' 期）</b>'
-      : '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）';
-    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4X"':'')+' data-has="'+(bet?1:0)+'" style="margin-top:14px">'+
+    var last = r.log.length ? r.log[r.log.length-1] : null;
+    var betting = !!(last && last.lv && !last.hit);
+    var fire = r.cur >= z.entry;
+    var nextStake = betting ? (z.base + z.step * last.lv) : z.base;
+    var has = (betting || fire) ? 1 : 0;
+    var nowTxt;
+    if(betting){
+      nowTxt = '<b style="color:#d9a441">下注中 · 第 '+(last.lv+1)+' 期 '+nextStake+' 元（中则净赚 '+(z.odds*nextStake)+'）</b>';
+    } else if(fire){
+      nowTxt = '<b style="color:#d9a441">可以买：下一期 '+z.base+' 元（连黑已满 '+z.entry+' 期）</b>';
+    } else {
+      nowTxt = '观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）';
+    }
+    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4X"':'')+' data-has="'+has+'" style="margin-top:14px">'+
       '<h2>四连肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">平注每期 '+z.stake+' 元（不倍投），赔率 1:'+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+ (r.stat.bank>=0?'+':'') + r.stat.bank +' 元 / 回撤 '+ r.stat.dd +' / 下注 '+ r.stat.bets +' 期</div>'+
+      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元（不设上限），赔率 1:'+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单注 '+r.stat.maxstake+'</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期四肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
     var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>四肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
     var pst, amt, pres;
-    if(bet){ pst='买入'; amt=z.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    if(betting){ pst='第 '+(last.lv+1)+' 期'; amt=nextStake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else if(fire){ pst='买入（第 1 期）'; amt=z.base; pres='<span style="color:#d9a441">待开奖</span>'; }
     else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
     L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
        '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
     r.log.slice().reverse().forEach(function(x){
-      var lv = x.level ? '买入' : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
-      var res = x.level ? (x.hit ? '<span class="pos">命中 +'+(z.stake*z.odds)+'</span>' : '<span class="neg">没中 −'+z.stake+'</span>') : '<span class="muted">不买</span>';
+      var lv = x.lv ? ('第 '+x.lv+' 期') : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
+      var res = x.lv ? (x.hit ? '<span class="pos">命中 +'+x.pnl+'</span>' : '<span class="neg">没中 −'+x.stake+'</span>') : '<span class="muted">不买</span>';
       L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
          '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
          '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
@@ -1862,7 +1875,6 @@ renderPlan('planB',G.planB,'20 号');
   if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); }
   else { wrap.innerHTML += html; }
 })();
-
 
 // ---- 复式三肖 3 张卡 ----
 (function(){
