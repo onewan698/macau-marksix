@@ -759,7 +759,7 @@ renderPlan('planB',G.planB,'20 号');
     L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
        '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
     r.log.slice().reverse().forEach(function(x){
-      var lv = x.level ? '第 1 期' : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
+      var lv = x.level ? '买入' : (x.fire ? '<span style="color:#d9a441">观察 · 下期可买</span>' : '观察');
       var res = x.level ? (x.hit ? '<span class="pos">命中 +'+(z.stake*z.odds)+'</span>' : '<span class="neg">没中 −'+z.stake+'</span>') : '<span class="muted">不买</span>';
       L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
          '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+

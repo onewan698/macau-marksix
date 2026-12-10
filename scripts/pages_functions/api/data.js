@@ -16,7 +16,13 @@ export async function onRequestGet(context){
   if(!t || !sig) return bad('missing ticket');
   if(Math.abs(Date.now() - t) > 300000) return bad('ticket expired');
   if(await hmacHex(t + '|' + ip) !== sig) return bad('bad signature', 403);
-  const r = await fetch(PAYLOAD, {cf:{cacheTtl:300, cacheEverything:true}});
-  if(!r.ok) return bad('payload unavailable', 502);
-  return new Response(await r.text(), {headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
+  let body = null;
+  try { const a = await context.env.ASSETS.fetch(new URL('/payload.json', url)); if (a.ok) body = await a.text(); } catch(e) {}
+  if (!body) {
+    const bust = Math.floor(Date.now() / 60000);
+    const r = await fetch(PAYLOAD + "?v=" + bust, {cf:{cacheTtl:60, cacheEverything:true}});
+    if (r.ok) body = await r.text();
+  }
+  if(!body) return bad('payload unavailable', 502);
+  return new Response(body, {headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 }
