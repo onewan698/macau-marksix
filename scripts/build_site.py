@@ -686,7 +686,8 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>实票跟踪 · 10 号方案</h2>
+    <h2>🥇 10 号特码方案 · 实票跟踪</h2>
+    <div class="legend" style="margin-bottom:8px">唯一命中率明显高于保本线的方案：实测 24.4% vs 保本 21.28%（样本年化 +7,194）</div>
     <div id="planLedger" style="margin-top:6px"></div>
   </div>
 
@@ -701,13 +702,15 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三肖连（三连肖）方案</h2>
+    <h2>🥈 三连肖方案（蛇 / 马 / 狗）</h2>
+    <div class="legend" style="margin-bottom:8px">连黑 15 期才进场，五档 50 → 60 → 70 → 80 → 90，单轮最多亏 350（样本 +6,040 / 回撤 1,400）</div>
     <div id="pPicks" class="muted"></div>
     <div id="pLedger" style="margin-top:12px"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三肖中特方案</h2>
+    <h2>🥉 三肖中特方案（蛇 / 马 / 狗）</h2>
+    <div class="legend" style="margin-bottom:8px">阶梯 195 → 273 → 377 → 520 → 715（每号 15/21/29/40/55），止损 2,080；样本命中 23.1% 低于保本 27.66%，谨慎投入</div>
     <div id="zPicks" class="muted"></div>
     <div id="zLedger" style="margin-top:12px"></div>
   </div>
@@ -721,7 +724,8 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三中三 回测（赔率 1:600）</h2>
+    <h2>三中三（赔率 1:600）</h2>
+    <div class="legend" style="margin-bottom:8px">命中率 0.19%（约 526 期一次）；1:600 含特码口径才略有优势，平码口径约 −35%，只适合小注娱乐</div>
     <div class="legend" id="szTop"></div>
     <div id="szProb" style="margin-top:10px"></div>
     <div class="legend" id="szEvNote" style="margin-top:12px"></div>
