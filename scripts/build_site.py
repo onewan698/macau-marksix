@@ -1126,6 +1126,28 @@ HTML = r"""<!DOCTYPE html>
   .card:hover .foldTip{background:#e8f0fd;border-color:#c7d7f2;color:#1e4fbf}
   .card h2{padding-right:104px}
   @media (max-width:640px){ .card h2{padding-right:84px} .card .foldTip{top:12px;right:12px;font-size:10px;padding:2px 8px} }
+
+  /* ---- 锚点导航 ---- */
+  html{scroll-behavior:smooth}
+  .anchorNav{position:sticky;top:0;z-index:30;display:flex;gap:8px;overflow-x:auto;padding:10px 0 8px;
+    margin-top:10px;background:rgba(245,248,254,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid rgba(219,228,243,.9);scrollbar-width:none}
+  .anchorNav::-webkit-scrollbar{display:none}
+  .anchorNav a{flex:0 0 auto;font-size:12.5px;color:#4a566b;text-decoration:none;padding:5px 12px;
+    border:1px solid #dbe4f3;border-radius:999px;background:#fff;transition:all .18s}
+  .anchorNav a:hover{color:#1e4fbf;border-color:#c7d7f2;background:#eef4ff}
+  .card[id]{scroll-margin-top:66px}
+  /* ---- 桌面表格列宽收紧 ---- */
+  @media (min-width:641px){
+    .card table:has(th:nth-child(7)){table-layout:fixed;width:100%}
+    .card table:has(th:nth-child(7)) th:nth-child(1),.card table:has(th:nth-child(7)) td:nth-child(1){width:13%}
+    .card table:has(th:nth-child(7)) th:nth-child(2),.card table:has(th:nth-child(7)) td:nth-child(2){width:13%}
+    .card table:has(th:nth-child(7)) th:nth-child(3),.card table:has(th:nth-child(7)) td:nth-child(3){width:8%}
+    .card table:has(th:nth-child(7)) th:nth-child(4),.card table:has(th:nth-child(7)) td:nth-child(4){width:24%}
+    .card table:has(th:nth-child(7)) th:nth-child(5),.card table:has(th:nth-child(7)) td:nth-child(5){width:14%}
+    .card table:has(th:nth-child(7)) th:nth-child(6),.card table:has(th:nth-child(7)) td:nth-child(6){width:14%;text-align:right}
+    .card table:has(th:nth-child(7)) th:nth-child(7),.card table:has(th:nth-child(7)) td:nth-child(7){width:14%}
+  }
 </style>
 </head>
 <body>
@@ -1140,7 +1162,17 @@ HTML = r"""<!DOCTYPE html>
     <h1>数据档案馆</h1>
   </header>
 
-    <div class="card" style="margin-top:14px">
+  <nav class="anchorNav">
+    <a href="#cardLatest">最新开奖</a>
+    <a href="#card10">10 号</a>
+    <a href="#card20">20 号</a>
+    <a href="#cardP4">三连肖</a>
+    <a href="#cardZ4">三肖中特</a>
+    <a href="#cardTrack">整站跟踪</a>
+  </nav>
+
+
+    <div class="card" id="cardLatest" style="margin-top:14px">
     <h2>最新开奖</h2>
     <div class="latestGrid">
       <div id="latest"></div>
@@ -1154,7 +1186,7 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div id="planArea">
-  <div class="card" data-plan="1" style="margin-top:14px">
+  <div class="card" id="card10" data-plan="1" style="margin-top:14px">
     <h2>🥇 10 号特码方案</h2>
     <div class="legend" style="margin-bottom:8px">唯一命中率明显高于保本线的方案：实测 24.4% vs 保本 21.28%（样本年化 +7,194）</div>
     <div class="muted" id="pTStatus" style="margin-top:2px"></div>
@@ -1163,7 +1195,7 @@ HTML = r"""<!DOCTYPE html>
     <div id="planLedger" style="margin-top:10px"></div>
   </div>
 
-  <div class="card" data-plan="1" style="margin-top:14px">
+  <div class="card" id="card20" data-plan="1" style="margin-top:14px">
     <h2>20 号特码方案</h2>
     <div class="legend" style="margin-bottom:8px">20 个号全押（每号均注），1 赔 47 → 净赚 1.35 倍；保本线 42.55%，实测约 40.8%，期望 −4%。<br>阶梯按「中一次净赚 500」倒推：370 → 645 → 1,120 → 1,950 → 3,395（止损 7,480），连黑 4 期进场</div>
     <div class="muted" id="pBStatus" style="margin-top:2px"></div>
@@ -1174,7 +1206,7 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
 
-  <div class="card" style="margin-top:14px">
+  <div class="card" id="cardTrack" style="margin-top:14px">
     <h2>整站跟踪 · 自 2026-12-10 起严格按提示买卖</h2>
     <div class="legend" id="tkSum"></div>
     <div id="tkTable" style="margin-top:10px"></div>
@@ -1541,7 +1573,7 @@ function renderPlan(elId,p,label){
     if(st.mode==='bet'){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期 '+st.stake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 31 期 '+z.lad[0]+' 元</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 30 期进场）'; }
-    html+='<div class="card reveal" data-plan="1" data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
+    html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4"':'')+' data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
       '<div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 60 → 70 → 80 → 90（每期 +10），单轮最多亏 350</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期三肖连：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
@@ -1582,7 +1614,7 @@ function renderPlan(elId,p,label){
     if(betting){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+last.level+' 期 '+last.stake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(z.entry+1)+' 期 '+r.lad[0]+' 元</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）'; }
-    html+='<div class="card reveal" data-plan="1" data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
+    html+='<div class="card reveal" data-plan="1"'+(r===z.rows[0]?' id="cardZ4"':'')+' data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
       '<div class="legend" style="margin-bottom:8px">阶梯 '+r.lad.join(' → ')+'（每号 '+r.per.join('/')+'），止损 '+r.stop.toLocaleString()+
       '；样本命中 '+r.rate+'%（保本 '+r.be+'%）</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
