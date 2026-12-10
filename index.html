@@ -91,7 +91,7 @@
   .card:hover{--ty:-2px}
   .card:hover::after{opacity:1}
   .card.pre{opacity:0;filter:blur(3px)}
-  .card.reveal{animation:fadeUp .62s cubic-bezier(.33,1,.68,1) both}
+  .card.reveal{animation:fadeUp .62s cubic-bezier(.33,1,.68,1)}
   @keyframes fadeUp{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}
   #toTop{position:fixed;right:16px;bottom:18px;width:44px;height:44px;border-radius:50%;border:1px solid #dbe4f3;
         background:#fff;color:#2563eb;font-size:18px;cursor:pointer;opacity:0;pointer-events:none;
@@ -166,7 +166,7 @@
   table tr:hover{background:rgba(37,99,235,.04)}
   .rownow{background:rgba(37,99,235,.07)}
   .pos{color:#1f9d5c}.neg{color:#d93a3a}
-  .legend,.muted,footer{color:#64708a}
+  .legend,.muted,footer{color:#55637a}
   .kpi b{color:#172033}
   .card h2{color:#1e4fbf}
   .card h2 .foldTip{color:#7a8699}
@@ -596,9 +596,10 @@ function renderPlan(elId,p,label){
     r.log.slice().reverse().forEach(function(x){
       var lv=x.level?('第 '+x.level+' 期'):'观察';
       var res=x.level?(x.hit?'<span class="pos">命中 +'+(x.stake*10)+'</span>':'<span class="neg">没中 −'+x.stake+'</span>')
-        :(x.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>':'<span class="muted">不买</span>');
+        :'<span class="muted">不买</span>';
+      var lvTxt=x.level?lv:(x.fire?'<span style="color:#d9a441">观察 · 下期可买</span>':'观察');
       L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
-         '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+         '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lvTxt+
          '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
     });
     html+=L+'</table></div>';
@@ -637,9 +638,10 @@ function renderPlan(elId,p,label){
     r.log.slice().reverse().forEach(function(x){
       var lv=x.level?('第 '+x.level+' 期'):'观察';
       var res=x.level?(x.hit?'<span class="pos">命中 +'+x.pnl+'</span>':'<span class="neg">没中 −'+x.stake+'</span>')
-        :(x.fire?'<span style="color:#d9a441;font-weight:600">可以买</span>':'<span class="muted">不买</span>');
+        :'<span class="muted">不买</span>';
+      var lvTxt2=x.level?lv:(x.fire?'<span style="color:#d9a441">观察 · 下期可买</span>':'观察');
       L+='<tr><td class="num">'+x.d+'</td><td class="num">'+x.e+'</td><td class="num">'+pad2(x.s)+'</td>'+
-         '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+         '<td>'+(x.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lvTxt2+
          '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
     });
     html+=L+'</table></div>';
