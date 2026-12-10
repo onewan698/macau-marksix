@@ -1430,6 +1430,8 @@ HTML = r"""<!DOCTYPE html>
     <a href="#card20">20 号</a>
     <a href="#cardP4">三连肖</a>
     <a href="#cardZ4">三肖中特</a>
+    <a href="#cardP4X">四连肖</a>
+    <a href="#cardP3F">复式三肖</a>
     <a href="#cardTrack">整站跟踪</a>
   </nav>
 
