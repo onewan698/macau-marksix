@@ -1415,14 +1415,6 @@ document.getElementById('goBtn').addEventListener('click',function(){
 document.getElementById('code').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('goBtn').click();});
 try{var saved=localStorage.getItem('mhcode');if(saved)unlock(saved);}catch(e){}
 
-// ---- 防逆向（ deterrent 级：提高复制门槛，不承诺破解不能） ----
-document.getElementById('mask').addEventListener('contextmenu',function(e){e.preventDefault();});
-document.addEventListener('contextmenu',function(e){e.preventDefault();});
-document.addEventListener('selectstart',function(e){if(!document.getElementById('code').contains(e.target))e.preventDefault();});
-document.addEventListener('keydown',function(e){
-  if(e.key==='F12'||(e.ctrlKey&&e.shiftKey&&(e.key==='I'||e.key==='J'||e.key==='C'))||
-     (e.ctrlKey&&(e.key==='u'||e.key==='U'))){e.preventDefault();}
-});
 // ---- 实票方案渲染（B 组 20 号 / 10 号方案）----
 function renderPlan(elId,p,label){
   var el=document.getElementById(elId); if(!el||!p)return;
