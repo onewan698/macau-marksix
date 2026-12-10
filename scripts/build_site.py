@@ -1582,15 +1582,18 @@ function renderPV(){
     var list=tables();
     list.forEach(function(c){
       setState(c,false,false);
-      var h=c.querySelector?c.querySelector('h2'):null;
-      if(h && !h.__bound){
-        h.__bound=true;
-        h.addEventListener('click',function(){
-          var isOpen=c.classList.contains('open');
-          tables().forEach(function(o){ if(o!==c) setState(o,false,true); });
-          setState(c,!isOpen,true);
-        });
-      }
+      if(c.__bound) return;
+      c.__bound = true;
+      c.style.cursor = 'pointer';
+      c.addEventListener('click', function(ev){
+        var t = ev.target;
+        if(t && t.closest && t.closest('a,button,input,select,textarea,.noFold')) return;
+        var sel = window.getSelection && window.getSelection();
+        if(sel && String(sel).length > 0) return;
+        var isOpen=c.classList.contains('open');
+        tables().forEach(function(o){ if(o!==c) setState(o,false,true); });
+        setState(c,!isOpen,true);
+      });
     });
     window.addEventListener('resize', function(){
       tables().forEach(function(c){ setState(c, c.classList.contains('open'), false); });
