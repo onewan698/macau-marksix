@@ -15,10 +15,17 @@ global.document = {
 };
 global.window = global;
 global.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = v; } };
-const payloadPath = path.join(process.cwd(), 'site', 'payload.json');
+function loadPayload(){
+  const pjson = path.join(process.cwd(), 'site', 'payload.json');
+  if (fs.existsSync(pjson)) return JSON.parse(fs.readFileSync(pjson, 'utf8'));
+  const w = fs.readFileSync(path.join(process.cwd(), 'site', '_worker.js'), 'utf8');
+  const mm = w.match(/const DATA = ("(?:[^"\\]|\\.)*");/);
+  if (!mm) throw new Error('worker 内未找到 DATA');
+  return JSON.parse(JSON.parse(mm[1]));
+}
 global.fetch = async (u) => {
   if (String(u).indexOf('/api/ticket') >= 0) return { ok: true, json: async () => ({ t: 1, sig: 'stub' }) };
-  const p = JSON.parse(fs.readFileSync(payloadPath, 'utf8'));
+  const p = loadPayload();
   return { ok: true, json: async () => p };
 };
 (async () => {

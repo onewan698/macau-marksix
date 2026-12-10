@@ -1080,12 +1080,8 @@ function renderPV(){
       return r.json();
     });
   }
-  function fallback(){
-    return j(API + "/payload.json");
-  }
   j(API + "/api/ticket")
     .then(function(t){ return j(API + "/api/data?t=" + t.t + "&sig=" + t.sig); })
-    .catch(function(){ return fallback(); })
     .then(function(d){
       if(!d || !d.latest) throw new Error("payload invalid");
       G = d;

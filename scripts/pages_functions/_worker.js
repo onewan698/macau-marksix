@@ -1,6 +1,6 @@
 // Pages 高级模式：/api/* 走签名票据，其余交给静态资源
 const SECRET = "42fac4c05d3bcacb2cd9d1a774697a12";
-const PAYLOAD = "https://raw.githubusercontent.com/onewan698/macau-marksix/main/payload.json";
+const DATA = __DATA_JSON__;
 async function hmacHex(msg){
   const enc = new TextEncoder();
   const k = await crypto.subtle.importKey('raw', enc.encode(SECRET), {name:'HMAC',hash:'SHA-256'}, false, ['sign']);
@@ -25,15 +25,7 @@ export default {
       if (!t || !sig) return j({error:'missing ticket'}, 401);
       if (Math.abs(Date.now() - t) > 300000) return j({error:'ticket expired'}, 401);
       if (await hmacHex(t + '|' + ip) !== sig) return j({error:'bad signature'}, 403);
-      let body = null;
-      try { const a = await env.ASSETS.fetch(new URL('/payload.json', url)); if (a.ok) body = await a.text(); } catch(e) {}
-      if (!body) {
-        const bust = Math.floor(Date.now() / 60000);
-        const r = await fetch(PAYLOAD + "?v=" + bust, {cf:{cacheTtl:60, cacheEverything:true}});
-        if (r.ok) body = await r.text();
-      }
-      if (!body) return j({error:'payload unavailable'}, 502);
-      return new Response(body, {headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
+      return new Response(DATA, {headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
     }
     return env.ASSETS.fetch(request);
   }

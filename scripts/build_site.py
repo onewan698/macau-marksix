@@ -2185,12 +2185,8 @@ function renderPV(){
       return r.json();
     });
   }
-  function fallback(){
-    return j(API + "/payload.json");
-  }
   j(API + "/api/ticket")
     .then(function(t){ return j(API + "/api/data?t=" + t.t + "&sig=" + t.sig); })
-    .catch(function(){ return fallback(); })
     .then(function(d){
       if(!d || !d.latest) throw new Error("payload invalid");
       G = d;
@@ -2227,17 +2223,23 @@ html = (HTML
 out = ROOT / "site"
 out.mkdir(exist_ok=True)
 (out / "index.html").write_text(html, encoding="utf-8")
-(out / "payload.json").write_text(json.dumps(guest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+_payload = json.dumps(guest, ensure_ascii=False, separators=(",", ":"))
 _src_fn = Path(__file__).resolve().parent / "pages_functions"
 if _src_fn.exists():
-    import shutil
-    _dst_fn = out / "functions"
-    if _dst_fn.exists():
-        shutil.rmtree(_dst_fn)
-    shutil.copytree(_src_fn, _dst_fn)
     _w = _src_fn / "_worker.js"
     if _w.exists():
-        shutil.copyfile(_w, out / "_worker.js")
+        _tpl = _w.read_text(encoding="utf-8")
+        (out / "_worker.js").write_text(
+            _tpl.replace("__DATA_JSON__", json.dumps(_payload, ensure_ascii=True)),
+            encoding="utf-8")
+for _stale in ("payload.json",):
+    _f = out / _stale
+    if _f.exists():
+        _f.unlink()
+_dst_fn = out / "functions"
+if _dst_fn.exists():
+    import shutil
+    shutil.rmtree(_dst_fn)
 print("已生成 %s (%.1f KB)" % (out / "index.html", (out / "index.html").stat().st_size / 1024))
 print("会员卡密(首个为站长自用演示): %s" % codes)
 print("提醒: data/members.json 与 data/site_key.txt 不要提交到公开仓库(HTML 里只有哈希)")
