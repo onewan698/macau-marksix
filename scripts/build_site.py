@@ -65,10 +65,10 @@ if real and real.get("mode") == "watch":
 # ---- 实票方案：10 号（10 连黑 3 期 且 20 连黑 1 期 → 押第 4~8 期）----
 TRACK_START = '2026-12-10'
 
-T_LAD = [140, 180, 230, 290, 370]         # 10 号，每中净赚 ≈520
+T_LAD = [150, 200, 250, 300, 400]         # 10 号，每中净赚 ≈520
 T_ENTRY = 3                               # 10 号：连黑 3 期
 T_ENTRY20 = 1                             # 20 号：连黑 1 期（同时满足）
-B_LAD = [370, 645, 1120, 1950, 3395]      # B 组 20 号，每中净赚 ≈540
+B_LAD = [400, 700, 1200, 2100, 3700]      # B 组 20 号，每中净赚 ≈540
 B_ENTRY = 4                               # B 组：20 号连黑 3 期
 
 def _picks10(hist, date_):
@@ -172,7 +172,7 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
 # ---- 三肖方案（三肖中特：当年肖三连 13 个号，每中约 +500）----
 ORD = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
 ZIDX = {z: i for i, z in enumerate(ORD)}
-Z_LAD = [195, 273, 377, 520, 715]   # 13 个号 × 每号注额(15/21/29/40/55)
+Z_LAD = [195, 325, 455, 585, 845]   # 13 个号 × 每号注额(15/21/29/40/55)
 Z_ENTRY = 4
 Z_TRIO = ["马", "蛇", "龙"]
 Z_MULT = 47.0 / 13 - 1
@@ -680,6 +680,7 @@ try:
         _cum5 = 0
         for _j in range(5):
             _k = int(-((500 + _cum5) // -(47 - _cov5)))
+            _k = ((_k + 4) // 5) * 5   # 每号注额必须是 5 的倍数
             if _k < 1:
                 _k = 1
             _per5.append(_k)
@@ -1371,7 +1372,7 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="card" id="card20" data-plan="1" style="margin-top:14px">
     <h2>20 号特码方案</h2>
-    <div class="legend" style="margin-bottom:8px">20 个号全押（每号均注），1 赔 47 → 净赚 1.35 倍；保本线 42.55%，实测约 40.8%，期望 −4%。<br>阶梯按「中一次净赚 500」倒推：370 → 645 → 1,120 → 1,950 → 3,395（止损 7,480），连黑 4 期进场</div>
+    <div class="legend" style="margin-bottom:8px">20 个号全押（每号均注），1 赔 47 → 净赚 1.35 倍；保本线 42.55%，实测约 40.8%，期望 −4%。<br>阶梯按「中一次净赚 500」倒推：400 → 700 → 1,200 → 2,100 → 3,700（每号 20/35/60/105/185，止损 8,100），连黑 4 期进场</div>
     <div class="muted" id="pBStatus" style="margin-top:2px"></div>
     <div id="planB"></div>
     <div id="planBLedger" style="margin-top:10px"></div>
