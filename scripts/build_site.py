@@ -963,11 +963,6 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>10 号方案</h2>
-    <div id="plan10"></div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
     <h2>20 号特码方案</h2>
     <div class="legend" style="margin-bottom:8px">20 个号全押（每号均注），1 赔 47 → 净赚 1.35 倍；保本线 42.55%，实测约 40.8%，期望 −4%。<br>阶梯按「中一次净赚 500」倒推：370 → 645 → 1,120 → 1,950 → 3,395（止损 7,480），连黑 10 期进场</div>
     <div id="planB"></div>
@@ -1416,7 +1411,6 @@ function renderPlan(elId,p,label){
   if(G.plan10 && G.plan10.picks){ chips('p10c', G.plan10.picks); }
 })();
 renderPlan('planB',G.planB,'20 号');
-renderPlan('plan10',G.plan10,'10 号方案');
 
 
 
