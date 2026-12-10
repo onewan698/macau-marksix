@@ -1378,7 +1378,6 @@ HTML = r"""<!DOCTYPE html>
   <div id="planArea">
   <div class="card" id="card10" data-plan="1" style="margin-top:14px">
     <h2>🥇 10 号特码方案</h2>
-    <div class="legend" style="margin-bottom:8px">唯一命中率明显高于保本线的方案：实测 24.4% vs 保本 21.28%（样本年化 +7,194）</div>
     <div class="muted" id="pTStatus" style="margin-top:2px"></div>
     <div class="muted">本期参考 10 号</div>
     <div class="chips" id="p10c" style="margin-top:6px"></div>
@@ -1387,7 +1386,6 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="card" id="card20" data-plan="1" style="margin-top:14px">
     <h2>20 号特码方案</h2>
-    <div class="legend" style="margin-bottom:8px">20 个号全押（每号均注），1 赔 47 → 净赚 1.35 倍；保本线 42.55%，实测约 40.8%，期望 −4%。<br>阶梯按「中一次净赚 500」倒推：400 → 700 → 1,200 → 2,100 → 3,700（每号 20/35/60/105/185，止损 8,100），连黑 4 期进场</div>
     <div class="muted" id="pBStatus" style="margin-top:2px"></div>
     <div id="planB"></div>
     <div id="planBLedger" style="margin-top:10px"></div>
@@ -1400,7 +1398,6 @@ HTML = r"""<!DOCTYPE html>
     <h2>整站跟踪 · 自 2026-12-10 起严格按提示买卖</h2>
     <div class="legend" id="tkSum"></div>
     <div id="tkTable" style="margin-top:10px"></div>
-    <div class="legend" id="tkNote" style="margin-top:10px"></div>
   </div>
 
 <script>
@@ -1764,7 +1761,7 @@ function renderPlan(elId,p,label){
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 31 期 '+z.lad[0]+' 元</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 30 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4"':'')+' data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 60 → 70 → 80 → 90（每期 +10），单轮最多亏 350</div>'+
+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期三肖连：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
@@ -1805,8 +1802,7 @@ function renderPlan(elId,p,label){
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(z.entry+1)+' 期 '+r.lad[0]+' 元</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(r===z.rows[0]?' id="cardZ4"':'')+' data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">阶梯 '+r.lad.join(' → ')+'（每号 '+r.per.join('/')+'），止损 '+r.stop.toLocaleString()+
-      '；样本命中 '+r.rate+'%（保本 '+r.be+'%）</div>'+
+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期三肖中特：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
@@ -1862,7 +1858,6 @@ renderPlan('planB',G.planB,'20 号');
     }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4X"':'')+' data-has="'+has+'" style="margin-top:14px">'+
       '<h2>四连肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元，最多追 '+z.cap+' 期（末注 '+(z.base+z.step*(z.cap-1))+' 元），赔率 1:'+z.odds+'；连黑 '+z.entry+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单注 '+r.stat.maxstake+'</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期四肖连：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
@@ -1908,7 +1903,7 @@ renderPlan('planB',G.planB,'20 号');
     }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP3F"':'')+' data-has="'+has+'" style="margin-top:14px">'+
       '<h2>复式三肖方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
-      '<div class="legend" style="margin-bottom:8px">每期 '+z.base+' 元起、没中加 '+z.step+' 元（4 组三肖均分），1 赔 '+z.odds+'；连黑 '+(r.entry||z.entry)+' 期进场；样本 '+(r.stat.bank>=0?'+':'')+r.stat.bank+' 元 / 回撤 '+r.stat.dd+' / 下注 '+r.stat.bets+' 期 / 最大单期 '+r.stat.maxstake+'</div>'+
+
       '<div class="muted">'+nowTxt+'</div>'+
       '<div class="muted" style="margin-top:8px">本期四肖连：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（覆盖 '+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
