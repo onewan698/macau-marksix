@@ -949,7 +949,7 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>🥇 10 号特码方案 · 实票跟踪</h2>
+    <h2>🥇 10 号特码方案</h2>
     <div class="legend" style="margin-bottom:8px">唯一命中率明显高于保本线的方案：实测 24.4% vs 保本 21.28%（样本年化 +7,194）</div>
     <div id="planLedger" style="margin-top:6px"></div>
   </div>
@@ -1061,7 +1061,7 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   G.gaps.map(function(g){return g.from+' → '+g.to+'（缺 '+g.days+' 天）';}).join('；')+
   '。<b class="neg">天天开奖的彩种连续近两个月停开，是"非官方"最直观的注脚。</b>';
 
-// ---- 实票跟踪（10 号方案）明细 ----
+// ---- 10 号方案 明细 ----
 (function(){
   var p=G.plan10; if(!p)return;
   var st=p.status;
