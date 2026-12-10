@@ -935,8 +935,6 @@ HTML = r"""<!DOCTYPE html>
     <div class="card">
       <h2>最新开奖</h2>
       <div id="latest"></div>
-      <h2 style="margin-top:16px">下一期参考（纯统计娱乐）</h2>
-      <div class="muted">实票策略 <b id="flagName" style="color:#d9a441;font-weight:400"></b>：</div><div class="chips" id="pFlag"></div>
       <div class="muted" style="margin-top:12px;border-top:1px dashed #262b36;padding-top:8px">⏱ 距下期开奖 · 每天 <b style="color:#d9a441">21:32:50</b> 本站自动刷新：<b id="cd" style="color:#d9a441">--:--:--</b></div>
     </div>
     <div class="card">
@@ -1046,8 +1044,6 @@ document.getElementById('latest').innerHTML=
   '<div class="balls" style="margin-top:10px"><span class="muted" style="margin-right:6px">特码</span>'+
   ball(L.s,L.sc)+'<span class="muted">'+L.sc+' · '+L.sz+'</span></div>'+
   '<div class="muted" style="margin-top:10px">最近 15 期特码走势：'+G.recent15.map(function(d){return pad2(d.s);}).join(' → ')+'</div>';
-chips('pFlag',G.pred.flagship);
-document.getElementById('flagName').textContent='· '+G.pred.flag_name;
 
 var kpi=document.getElementById('kpis');
 function kpiItem(l,v,s){kpi.innerHTML+='<div>'+l+'<b>'+v+'</b><span class="muted">'+s+'</span></div>';}
