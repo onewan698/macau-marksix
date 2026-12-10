@@ -57,12 +57,13 @@ jobs:
 
       - name: 发布 index.html
         run: cp site/index.html index.html
+          cp site/payload.json payload.json
 
       - name: 提交数据与站点
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data index.html
+          git add data index.html site/payload.json
           if git diff --cached --quiet; then
             echo "无变化，跳过提交"
           else
@@ -87,3 +88,4 @@ jobs:
           if [ $ec -ne 0 ] && [ $ec -ne 2 ]; then echo "wecom 失败 ec=$ec"; exit 1; fi
           if [ $ec -eq 2 ]; then echo "::notice::企业微信 Webhook 未配置"; fi
           exit 0
+

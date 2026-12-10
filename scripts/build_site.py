@@ -1149,8 +1149,9 @@ HTML = r"""<!DOCTYPE html>
   document.getElementById = function(id){ return _orig(id) || _dummy(); };
 })();
 
-var G = __GUEST__;
+var G = null;
 var ENC = "__ENC__";
+function __bootG(){
 var KH = "__KHA__" + "__KHB__";
 var HASHES = __HASHES__;
 var K1 = "__K1__", K2 = "__K2__";var CMAP = {"红波":"r","蓝波":"b","绿波":"g"};
@@ -1795,6 +1796,30 @@ function renderPV(){
     window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
   }catch(e){}
 })();
+  try{ globalThis.__unlock = unlock; }catch(e){}
+}
+
+// ---- 数据经接口加载（防抓取：短时签名票据 + IP 绑定）----
+(function(){
+  var API = "https://macau-api.a53010698.workers.dev";
+  function j(u){
+    return fetch(u, {cache:"no-store", credentials:"omit"}).then(function(r){
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+  j(API + "/api/ticket")
+    .then(function(t){ return j(API + "/api/data?t=" + t.t + "&sig=" + t.sig); })
+    .then(function(d){
+      if(!d || !d.latest) throw new Error("payload invalid");
+      G = d;
+      __bootG();
+    })
+    .catch(function(e){
+      var el = document.getElementById("latest");
+      if(el){ el.innerHTML = '<div class="muted" style="padding:8px 0">数据加载失败（' + e.message + '），请刷新重试</div>'; }
+    });
+})();
 </script>
 </body>
 </html>
@@ -1802,7 +1827,7 @@ function renderPV(){
 
 kH = ''.join('%02x' % (b ^ 42) for b in KEY.encode())
 html = (HTML
-        .replace("__GUEST__", json.dumps(guest, ensure_ascii=True))
+        .replace("__GUEST__", "null")
         .replace("__NDRAW__", str(n))
         .replace("__BUILD__", datetime.now().strftime("%Y-%m-%d %H:%M"))
         .replace("__NCODES__", str(len(codes)))
@@ -1815,6 +1840,7 @@ html = (HTML
 out = ROOT / "site"
 out.mkdir(exist_ok=True)
 (out / "index.html").write_text(html, encoding="utf-8")
+(out / "payload.json").write_text(json.dumps(guest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print("已生成 %s (%.1f KB)" % (out / "index.html", (out / "index.html").stat().st_size / 1024))
 print("会员卡密(首个为站长自用演示): %s" % codes)
 print("提醒: data/members.json 与 data/site_key.txt 不要提交到公开仓库(HTML 里只有哈希)")
