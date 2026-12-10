@@ -417,6 +417,41 @@ try:
 except Exception as _e:
     _zl = None
 
+# ---- 三中三 ----
+_sz = None
+try:
+    from math import comb as _cmb
+    _p7 = _cmb(46, 4) / _cmb(49, 7)
+    _p6 = _cmb(46, 3) / _cmb(49, 6)
+    _n = len(draws) - 30
+
+    def _sz_hits(trio, with_sp):
+        _t = set(trio)
+        _c = 0
+        for _d in draws[30:]:
+            _nums = set(_d["numbers"]) | ({_d["special"]} if with_sp else set())
+            if _t <= _nums:
+                _c += 1
+        return _c
+
+    _ex = []
+    for _trio in [(1, 2, 3), (11, 22, 33), (5, 15, 25), (7, 17, 27)]:
+        _ex.append({"trio": "/".join("%02d" % x for x in _trio),
+                    "a": _sz_hits(_trio, True), "b": _sz_hits(_trio, False)})
+    _sz = {
+        "n": _n,
+        "p7": round(_p7 * 100, 4), "p6": round(_p6 * 100, 4),
+        "per7": round(1 / _p7), "per6": round(1 / _p6),
+        "fair7": round((1 - _p7) / _p7), "fair6": round((1 - _p6) / _p6),
+        "exp7": round(_n * _p7, 1), "exp6": round(_n * _p6, 1),
+        "ev": [{"odds": o, "a": round(100 * (o * _p7 - (1 - _p7)), 1),
+                "b": round(100 * (o * _p6 - (1 - _p6)), 1)} for o in (400, 480, 500, 600, 920)],
+        "streak": [{"k": k, "p": round(100 * (1 - _p7) ** k, 1)} for k in (100, 300, 526)],
+        "examples": _ex,
+    }
+except Exception:
+    _sz = None
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -532,6 +567,7 @@ guest = {
     "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
     "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
     "zl": _zl,
+    "sz": _sz,
     "planP": ({"trio": _z_trio, "nums": _z_nums, "lad": P_LAD, "entry": P_ENTRY,
                "mult": P_MULT, "stat": _p_stat, "status": _p_status, "log": _p_log,
                "compare": _p_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
@@ -678,6 +714,15 @@ HTML = r"""<!DOCTYPE html>
     <div id="zlTop" style="margin-top:10px"></div>
     <div class="legend" id="zlBuyNote" style="margin-top:12px"></div>
     <div id="zlBuy"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>三中三 回测</h2>
+    <div class="legend" id="szTop"></div>
+    <div id="szProb" style="margin-top:10px"></div>
+    <div class="legend" id="szEvNote" style="margin-top:12px"></div>
+    <div id="szEv"></div>
+    <div class="legend" id="szEx" style="margin-top:12px"></div>
   </div>
 
   <div class="card login" style="margin-top:14px">
@@ -1077,6 +1122,31 @@ function renderPlan(elId,p,label){
        '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+'</td><td class="num">'+r.dd+'</td></tr>';
   });
   document.getElementById('zlBuy').innerHTML=b+'</table>';
+})();
+
+// ---- 三中三 ----
+(function(){
+  var z=G.sz; if(!z)return;
+  document.getElementById('szTop').innerHTML='玩法：选 3 个号码，全部开出即中。样本 <b>'+z.n+'</b> 期。';
+  var t='<table><tr><th>统计口径</th><th>命中概率</th><th>平均几期一次</th><th>保本赔率</th><th>样本内期望命中</th></tr>';
+  t+='<tr><td>含特码（7 个号里全中）</td><td class="num">'+z.p7+'%</td><td class="num">每 '+z.per7+' 期</td><td class="num">1:'+z.fair7+'</td><td class="num">'+z.exp7+' 次</td></tr>';
+  t+='<tr><td>只算平码（6 个号里全中）</td><td class="num">'+z.p6+'%</td><td class="num">每 '+z.per6+' 期</td><td class="num">1:'+z.fair6+'</td><td class="num">'+z.exp6+' 次</td></tr>';
+  document.getElementById('szProb').innerHTML=t+'</table>';
+  document.getElementById('szEvNote').innerHTML='不同赔率下的期望值（正数才值得买）：';
+  var e='<table><tr><th>平台赔率</th><th>含特码口径期望</th><th>只算平码口径期望</th></tr>';
+  z.ev.forEach(function(r){
+    e+='<tr><td class="num">1:'+r.odds+'</td>'+
+       '<td class="num '+(r.a>=0?'pos':'neg')+'">'+(r.a>=0?'+':'')+r.a+'%</td>'+
+       '<td class="num '+(r.b>=0?'pos':'neg')+'">'+(r.b>=0?'+':'')+r.b+'%</td></tr>';
+  });
+  document.getElementById('szEv').innerHTML=e+'</table>';
+  var x='<div class="legend" style="margin-bottom:6px">样本内固定三号的实际命中：</div><table><tr><th>固定号码</th><th>含特码命中</th><th>只算平码命中</th></tr>';
+  z.examples.forEach(function(r){
+    x+='<tr><td>'+r.trio+'</td><td class="num">'+r.a+' 次</td><td class="num">'+r.b+' 次</td></tr>';
+  });
+  x+='</table>';
+  x+='<div class="legend" style="margin-top:10px">为什么不能倍投：命中率只有 0.19%，连续 100 期不中的概率 <b>'+z.streak[0].p+'%</b>、300 期 <b>'+z.streak[1].p+'%</b>、526 期 <b>'+z.streak[2].p+'%</b>——一年 365 期里大概率一次都不中，阶梯会先爆仓。</div>';
+  document.getElementById('szEx').innerHTML=x;
 })();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
