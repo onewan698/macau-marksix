@@ -542,7 +542,7 @@ try:
                           "theo": round(_lian_prob(*_sizes) * 100, 2),
                           "profit": round(_bank), "entries": _ent, "hits": _hh})
     _zl2_rows.sort(key=lambda r: (-(r["cur"] >= ZL2_ENTRY), -r["cur"], -r["profit"]))
-    _zl2 = {"rows": _zl2_rows, "total": len(_zl2_rows),
+    _zl2 = {"rows": _zl2_rows, "total": len(_zl2_rows), "lad": ZL2_LAD,
             "buy_n": sum(1 for r in _zl2_rows if r["cur"] >= ZL2_ENTRY),
             "entry": ZL2_ENTRY}
 except Exception as _e:
@@ -1292,7 +1292,7 @@ function renderPlan(elId,p,label){
   top.forEach(function(r){
     var ok = r.cur >= z.entry;
     t+='<tr'+(ok?' style="background:#20242e"':'')+'><td>'+r.trio+'</td><td class="num">'+r.rate+'%</td><td class="num">'+r.cur+' 期</td>'+
-       '<td>'+(ok?'<span class="pos">可以买</span>':'<span class="muted">继续等</span>')+'</td>'+
+       '<td>'+(ok?'<span class="pos">买入 '+z.lad[0]+' 元</span>':'<span class="muted">继续等</span>')+'</td>'+
        '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+'</td>'+
        '<td class="num">'+r.entries+'</td></tr>';
   });
