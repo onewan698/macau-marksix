@@ -991,8 +991,24 @@ HTML = r"""<!DOCTYPE html>
     .ball.sm{width:24px;height:24px;font-size:11px}
     .kpi{gap:14px}
     .kpi b{font-size:16px}
-    table{font-size:12px;min-width:520px}
-    th,td{padding:7px 6px;white-space:nowrap}
+    .card, .card div, .card p, .card span, .card b, .card i{overflow-wrap:anywhere;word-break:break-word}
+    .card h2{overflow-wrap:anywhere}
+    /* 表格改为竖向卡片，避免横向溢出 */
+    .card table{display:block;width:100%;min-width:0;font-size:12.5px}
+    .card table tr{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;
+                   padding:9px 0;border-bottom:1px solid var(--line)}
+    .card table tr:first-child{display:none}
+    .card table td{border:0;padding:0;white-space:normal;overflow-wrap:anywhere}
+    .card table td::before{color:#8b93a1;margin-right:5px}
+    .card table td:nth-child(1)::before{content:"日期 "}
+    .card table td:nth-child(2)::before{content:"期号 "}
+    .card table td:nth-child(3)::before{content:"特码 "}
+    .card table td:nth-child(4)::before{content:"策略 "}
+    .card table td:nth-child(5)::before{content:"状态 "}
+    .card table td:nth-child(6)::before{content:"金额 "}
+    .card table td:nth-child(7)::before{content:"结果 "}
+    .card table td:nth-child(7){grid-column:1 / -1}
+    .kpi{flex-wrap:wrap}
     .grid{gap:10px;margin-top:10px}
     .card[style*="margin-top:14px"]{margin-top:10px !important}
     #toTop{right:12px;bottom:14px;width:40px;height:40px;font-size:16px}
@@ -1587,7 +1603,7 @@ function renderPV(){
         t.parentNode.insertBefore(w,t); w.appendChild(t);
       });
     }
-    function rowsH(t,n){ var hs=t.querySelectorAll('tr'), h=0; for(var i=0;i<n&&i<hs.length;i++){ h+=hs[i].getBoundingClientRect().height||34; } return Math.round(h)+6; }
+    function rowsH(t,n){ var hs=t.querySelectorAll('tr'), h=0; for(var i=0;i<n&&i<hs.length;i++){ h+=hs[i].getBoundingClientRect().height||34; } return Math.round(h)+1; }
     function setState(c,open,animate){
       var t=c.querySelector?c.querySelector('table'):null;
       c.classList.toggle('open',open); c.classList.toggle('collapsed',!open);
