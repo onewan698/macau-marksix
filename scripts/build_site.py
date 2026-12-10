@@ -922,6 +922,25 @@ try:
 except Exception:
     _p3f = None
 
+# ---- 号码冷热（近 10 期 >=3 次=热；近 10 期未出=冷）----
+_heat = {}
+try:
+    _seg = draws[30:]
+    def _nums_of(d):
+        return list(d["numbers"]) + [int(d["special"])]
+    _cnt = {}
+    for _d in _seg[-10:]:
+        for _n in set(_nums_of(_d)):
+            _cnt[_n] = _cnt.get(_n, 0) + 1
+    for _n in range(1, 50):
+        _c = _cnt.get(_n, 0)
+        if _c >= 3:
+            _heat[str(_n)] = 1
+        elif _c == 0:
+            _heat[str(_n)] = -1
+except Exception:
+    _heat = {}
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -1063,6 +1082,7 @@ guest = {
     "p4": _p4,
     "p4x": _p4x,
     "p3f": _p3f,
+    "heat": _heat,
     "z4": _z4,
     "sz": _sz,
     "planP": ({"trio": P_TRIO,
@@ -1338,9 +1358,61 @@ HTML = r"""<!DOCTYPE html>
     .card table:has(th:nth-child(7)) th:nth-child(6),.card table:has(th:nth-child(7)) td:nth-child(6){width:14%;text-align:right}
     .card table:has(th:nth-child(7)) th:nth-child(7),.card table:has(th:nth-child(7)) td:nth-child(7){width:14%}
   }
+
+  /* ---- 冷热着色 ---- */
+  .chip.num.hot{border-color:#f0b3ae;background:#fdeeea;color:#c23b30;font-weight:600}
+  .chip.num.cold{border-color:#b9d0f5;background:#eef4ff;color:#2f6bd6;font-weight:600}
+  .rownow td:first-child{box-shadow:inset 3px 0 0 #2563eb}
+  /* ---- 深色模式 ---- */
+  .modeBtn{position:fixed;right:18px;bottom:78px;z-index:60;width:44px;height:44px;border-radius:50%;
+    border:1px solid #dbe4f3;background:#fff;color:#3a4760;font-size:19px;cursor:pointer;
+    box-shadow:0 8px 24px -12px rgba(23,43,77,.55);display:flex;align-items:center;justify-content:center}
+  .modeBtn:hover{border-color:#c7d7f2;background:#f4f8ff}
+  body.dark{background:#0e141d !important;color:#c3cee0 !important}
+  body.dark #bootMask{background:linear-gradient(180deg,#0e141d,#131b26)}
+  body.dark .bootCard{background:#151d2a;border-color:#243044}
+  body.dark .card{background:linear-gradient(160deg,#151d2a,#121924) !important;border-color:#243044 !important;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  body.dark .card h2,body.dark header h1{color:#7fb0ff !important}
+  body.dark .legend,body.dark .muted,body.dark footer,body.dark .sideLabel{color:#8b99ad !important}
+  body.dark .anchorNav{background:rgba(14,20,29,.92);border-bottom-color:#243044}
+  body.dark .anchorNav a{background:#151d2a;border-color:#2a3a52;color:#9fb0c8}
+  body.dark .anchorNav a:hover{background:#1b2740;border-color:#3a5378;color:#9fc4ff}
+  body.dark .chip{background:#1b2434;border-color:#2a3a52;color:#c3cee0}
+  body.dark .chip.num.hot{background:#3a1f1c;border-color:#7a3b33;color:#ff9d92}
+  body.dark .chip.num.cold{background:#16233a;border-color:#2f4a75;color:#8fb8ff}
+  body.dark .card table th{color:#8b99ad}
+  body.dark .card table td,body.dark .card table th{border-color:#243044}
+  body.dark .card table tr:nth-child(even){background:#131b26}
+  body.dark .rownow{background:#1b2740 !important}
+  body.dark .rownow td:first-child{box-shadow:inset 3px 0 0 #3b82f6}
+  body.dark .pos{color:#4ade80}
+  body.dark .neg{color:#f87171}
+  body.dark .foldTip{background:#1b2434;border-color:#2a3a52;color:#9fb0c8}
+  body.dark .modeBtn{background:#151d2a;border-color:#2a3a52;color:#c3cee0}
 </style>
 </head>
 <body>
+<button id="modeBtn" class="modeBtn" title="切换深色/浅色" aria-label="切换深色/浅色">🌙</button>
+<script>
+(function(){
+  try{
+    var t=localStorage.getItem('theme');
+    if(t==='dark'){document.body.classList.add('dark');}
+  }catch(e){}
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest&&ev.target.closest('#modeBtn');
+    if(!b) return;
+    var dark=document.body.classList.toggle('dark');
+    b.textContent = dark ? '☀️' : '🌙';
+    try{ localStorage.setItem('theme', dark?'dark':'light'); }catch(e){}
+  });
+  document.addEventListener('DOMContentLoaded',function(){
+    var b=document.getElementById('modeBtn');
+    if(b) b.textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
+  });
+})();
+</script>
 <div id="bootMask">
   <div class="bootCard">
     <div class="spinner"></div>
@@ -2155,6 +2227,21 @@ function renderPV(){
     document.body.appendChild(btn);
     var onScroll = function(){ btn.classList.toggle('show', (window.scrollY || 0) > 400); };
     window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+  }catch(e){}
+})();
+
+
+// ---- 号码冷热着色 ----
+(function(){
+  try{
+    var h = G.heat || {};
+    var chips = document.querySelectorAll('.chip.num');
+    for(var i=0;i<chips.length;i++){
+      var t = (chips[i].textContent||'').trim();
+      var v = h[String(parseInt(t,10))];
+      if(v===1) chips[i].classList.add('hot');
+      else if(v===-1) chips[i].classList.add('cold');
+    }
   }catch(e){}
 })();
 
