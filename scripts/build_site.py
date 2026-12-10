@@ -254,7 +254,7 @@ def _sim_zodiac(entry, start=30):
 
 
 # ---- 平三肖方案（3 生肖在 7 个开奖号里全部出现，1:10，每中约 +500）----
-P_LAD = [50, 55, 60, 65, 75]
+P_LAD = [50, 60, 70, 80, 90]
 P_ENTRY = 30
 P_MULT = 10.0
 P_TRIO = ["蛇", "马", "狗"]
@@ -538,6 +538,7 @@ try:
             _prev = 0 if _x else _prev + 1
         _sizes = sorted((5 if ZIDX[z] == _yi2 else 4 for z in _trio2), reverse=True)
         _zl2_rows.append({"trio": "/".join(_trio2), "cur": _cur,
+                          "rate": round(100.0 * sum(_h2) / len(_h2), 2),
                           "theo": round(_lian_prob(*_sizes) * 100, 2),
                           "profit": round(_bank), "entries": _ent, "hits": _hh})
     _zl2_rows.sort(key=lambda r: (-(r["cur"] >= ZL2_ENTRY), -r["cur"], -r["profit"]))
@@ -571,7 +572,7 @@ try:
                 _lvl = 0
                 _ent += 1
             if _lvl is not None:
-                _s4 = [50, 55, 60, 65, 75][_lvl]
+                _s4 = [50, 60, 70, 80, 90][_lvl]
                 _bets += 1
                 if _x:
                     _bank += 10 * _s4
@@ -593,7 +594,7 @@ try:
             "hits": _win,
             "buy": _cur3 >= 30,
         })
-    _zl3 = {"rows": _rows3, "entry": 30, "lad": [50, 55, 60, 65, 75]}
+    _zl3 = {"rows": _rows3, "entry": 30, "lad": [50, 60, 70, 80, 90]}
 except Exception:
     _zl3 = None
 
@@ -848,7 +849,7 @@ HTML = r"""<!DOCTYPE html>
 
   <div class="card" style="margin-top:14px">
     <h2>🥈 三连肖方案（蛇 / 马 / 狗）</h2>
-    <div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 55 → 60 → 65 → 75（每中约 +500），单轮最多亏 305</div>
+    <div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 60 → 70 → 80 → 90（每期 +10），单轮最多亏 350</div>
     <div id="pPicks" class="muted"></div>
     <div id="pLedger" style="margin-top:12px"></div>
   </div>
@@ -1284,14 +1285,14 @@ function renderPlan(elId,p,label){
 // ---- 三连肖全部组合简易表 ----
 (function(){
   var z=G.zl2; if(!z)return;
-  document.getElementById('zl2Sum').innerHTML='共 <b>'+z.total+'</b> 组；当前连黑 ≥ '+z.entry+' 期的有 <b>'+z.buy_n+
-    '</b> 组（排在最前，可买）。规则：连黑 '+z.entry+' 期后进场，五档 50/60/70/80/90，止损 350，赔率 1:10。';
-  var t='<table><tr><th>组合</th><th>当前连黑</th><th>状态</th><th>理论命中</th><th>样本盈亏（30 期进场）</th><th>进场次数</th></tr>';
-  z.rows.forEach(function(r){
+  var top=z.rows.slice().sort(function(a,b){return b.rate-a.rate;}).slice(0,4);
+  document.getElementById('zl2Sum').innerHTML='只列命中率最高的 4 个组合。规则：连黑 '+z.entry+
+    ' 期后进场，阶梯 50 → 60 → 70 → 80 → 90（每期 +10、单轮止损 350），赔率 1:10。';
+  var t='<table><tr><th>组合</th><th>命中率</th><th>当前连黑</th><th>状态</th><th>样本盈亏（30 期进场）</th><th>进场次数</th></tr>';
+  top.forEach(function(r){
     var ok = r.cur >= z.entry;
-    t+='<tr'+(ok?' style="background:#20242e"':'')+'><td>'+r.trio+'</td><td class="num">'+r.cur+' 期</td>'+
+    t+='<tr'+(ok?' style="background:#20242e"':'')+'><td>'+r.trio+'</td><td class="num">'+r.rate+'%</td><td class="num">'+r.cur+' 期</td>'+
        '<td>'+(ok?'<span class="pos">可以买</span>':'<span class="muted">继续等</span>')+'</td>'+
-       '<td class="num">'+r.theo+'%</td>'+
        '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+'</td>'+
        '<td class="num">'+r.entries+'</td></tr>';
   });
