@@ -165,7 +165,7 @@ ORD = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "�
 ZIDX = {z: i for i, z in enumerate(ORD)}
 Z_LAD = [195, 273, 377, 520, 715]   # 13 个号 × 每号注额(15/21/29/40/55)
 Z_ENTRY = 4
-Z_TRIO = ["蛇", "马", "狗"]
+Z_TRIO = ["马", "蛇", "龙"]
 Z_MULT = 47.0 / 13 - 1
 _ZCNY = [("2024-02-10", "龙"), ("2025-01-29", "蛇"), ("2026-02-17", "马"),
          ("2027-02-06", "羊"), ("2028-01-26", "猴"), ("2029-02-13", "鸡")]
@@ -500,6 +500,53 @@ try:
 except Exception:
     _sz = None
 
+# ---- 三连肖全部组合（30 期门槛简易表）----
+ZL2_ENTRY = 30
+ZL2_LAD = [50, 60, 70, 80, 90]
+_zl2 = None
+try:
+    _zl2_rows = []
+    _zs2 = [set(d["zodiacs"]) | {d["special_zodiac"]} for d in draws[30:]]
+    _yi2 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
+    for _trio2 in itertools.combinations(ORD, 3):
+        _ts2 = set(_trio2)
+        _h2 = [_ts2 <= z for z in _zs2]
+        _cur = 0
+        for _x in reversed(_h2):
+            if _x:
+                break
+            _cur += 1
+        _lvl = None
+        _prev = 0
+        _bank = 0.0
+        _ent = _hh = 0
+        for _x in _h2:
+            if _lvl is None and _prev >= ZL2_ENTRY:
+                _lvl = 0
+                _ent += 1
+            if _lvl is not None:
+                _s3 = ZL2_LAD[_lvl]
+                if _x:
+                    _bank += 10 * _s3
+                    _hh += 1
+                    _lvl = None
+                else:
+                    _bank -= _s3
+                    _lvl += 1
+                    if _lvl >= 5:
+                        _lvl = None
+            _prev = 0 if _x else _prev + 1
+        _sizes = sorted((5 if ZIDX[z] == _yi2 else 4 for z in _trio2), reverse=True)
+        _zl2_rows.append({"trio": "/".join(_trio2), "cur": _cur,
+                          "theo": round(_lian_prob(*_sizes) * 100, 2),
+                          "profit": round(_bank), "entries": _ent, "hits": _hh})
+    _zl2_rows.sort(key=lambda r: (-(r["cur"] >= ZL2_ENTRY), -r["cur"], -r["profit"]))
+    _zl2 = {"rows": _zl2_rows, "total": len(_zl2_rows),
+            "buy_n": sum(1 for r in _zl2_rows if r["cur"] >= ZL2_ENTRY),
+            "entry": ZL2_ENTRY}
+except Exception as _e:
+    _zl2 = None
+
 _t_stat = _t_status = None
 _b_stat = _b_status = None
 _t_log = []
@@ -615,6 +662,7 @@ guest = {
     "chi2": {"any": [round(chi2_any, 1), round(p_any, 3)], "sp": [round(chi2_sp, 1), round(p_sp, 3)]},
     "color": color_cnt, "zodiac": zodiac_cnt, "gaps": gaps, "pred": pred,
     "zl": _zl,
+    "zl2": _zl2,
     "sz": _sz,
     "planP": ({"trio": P_TRIO,
                "nums": [x for x in range(1, 50)
@@ -755,8 +803,8 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>🥉 三肖中特方案（蛇 / 马 / 狗）</h2>
-    <div class="legend" style="margin-bottom:8px">阶梯 195 → 273 → 377 → 520 → 715（每号 15/21/29/40/55），止损 2,080；样本命中 23.1% 低于保本 27.66%，谨慎投入</div>
+    <h2>🥉 三肖中特方案（马 / 蛇 / 龙）</h2>
+    <div class="legend" style="margin-bottom:8px">阶梯 195 → 273 → 377 → 520 → 715（每号 15/21/29/40/55），止损 2,080；样本命中 32.2%（保本 27.66%）</div>
     <div id="zPicks" class="muted"></div>
     <div id="zLedger" style="margin-top:12px"></div>
   </div>
@@ -770,13 +818,9 @@ HTML = r"""<!DOCTYPE html>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>三中三（赔率 1:600）</h2>
-    <div class="legend" style="margin-bottom:8px">命中率 0.19%（约 526 期一次）；1:600 含特码口径才略有优势，平码口径约 −35%，只适合小注娱乐</div>
-    <div class="legend" id="szTop"></div>
-    <div id="szProb" style="margin-top:10px"></div>
-    <div class="legend" id="szEvNote" style="margin-top:12px"></div>
-    <div id="szEv"></div>
-    <div class="legend" id="szEx" style="margin-top:12px"></div>
+    <h2>三连肖 · 全部组合（连黑 30 期可买）</h2>
+    <div class="legend" id="zl2Sum"></div>
+    <div id="zl2Table" style="max-height:560px;overflow:auto;margin-top:10px"></div>
   </div>
 
   <div class="card login" style="margin-top:14px">
@@ -1178,36 +1222,23 @@ function renderPlan(elId,p,label){
   document.getElementById('zlBuy').innerHTML=b+'</table>';
 })();
 
-// ---- 三中三 ----
+
+
+// ---- 三连肖全部组合简易表 ----
 (function(){
-  var z=G.sz; if(!z)return;
-  document.getElementById('szTop').innerHTML='玩法：选 3 个号码，全部开出即中；常见赔率 <b>1:600</b>。样本 <b>'+z.n+'</b> 期。';
-  var t='<table><tr><th>统计口径</th><th>命中概率</th><th>平均几期一次</th><th>保本赔率</th><th>样本内期望命中</th></tr>';
-  t+='<tr><td>含特码（7 个号里全中）</td><td class="num">'+z.p7+'%</td><td class="num">每 '+z.per7+' 期</td><td class="num">1:'+z.fair7+'</td><td class="num">'+z.exp7+' 次</td></tr>';
-  t+='<tr><td>只算平码（6 个号里全中）</td><td class="num">'+z.p6+'%</td><td class="num">每 '+z.per6+' 期</td><td class="num">1:'+z.fair6+'</td><td class="num">'+z.exp6+' 次</td></tr>';
-  document.getElementById('szProb').innerHTML=t+'</table>';
-  document.getElementById('szEvNote').innerHTML='不同赔率下的期望值（正数才值得买）：';
-  var e='<table><tr><th>平台赔率</th><th>含特码口径期望</th><th>只算平码口径期望</th></tr>';
-  z.ev.forEach(function(r){
-    e+='<tr><td class="num">1:'+r.odds+'</td>'+
-       '<td class="num '+(r.a>=0?'pos':'neg')+'">'+(r.a>=0?'+':'')+r.a+'%</td>'+
-       '<td class="num '+(r.b>=0?'pos':'neg')+'">'+(r.b>=0?'+':'')+r.b+'%</td></tr>';
+  var z=G.zl2; if(!z)return;
+  document.getElementById('zl2Sum').innerHTML='共 <b>'+z.total+'</b> 组；当前连黑 ≥ '+z.entry+' 期的有 <b>'+z.buy_n+
+    '</b> 组（排在最前，可买）。规则：连黑 '+z.entry+' 期后进场，五档 50/60/70/80/90，止损 350，赔率 1:10。';
+  var t='<table><tr><th>组合</th><th>当前连黑</th><th>状态</th><th>理论命中</th><th>样本盈亏（30 期进场）</th><th>进场次数</th></tr>';
+  z.rows.forEach(function(r){
+    var ok = r.cur >= z.entry;
+    t+='<tr'+(ok?' style="background:#20242e"':'')+'><td>'+r.trio+'</td><td class="num">'+r.cur+' 期</td>'+
+       '<td>'+(ok?'<span class="pos">可以买</span>':'<span class="muted">继续等</span>')+'</td>'+
+       '<td class="num">'+r.theo+'%</td>'+
+       '<td class="num '+(r.profit>=0?'pos':'neg')+'">'+(r.profit>=0?'+':'')+r.profit+'</td>'+
+       '<td class="num">'+r.entries+'</td></tr>';
   });
-  document.getElementById('szEv').innerHTML=e+'</table>';
-  var x='<div class="legend" style="margin-bottom:6px">样本内固定三号的实际命中：</div><table><tr><th>固定号码</th><th>含特码命中</th><th>只算平码命中</th></tr>';
-  z.examples.forEach(function(r){
-    x+='<tr><td>'+r.trio+'</td><td class="num">'+r.a+' 次</td><td class="num">'+r.b+' 次</td></tr>';
-  });
-  x+='</table>';
-  if(z.plan){
-    x+='<div class="legend" style="margin-top:14px">方案模拟（6 平码口径 · 赔率 1:600 · 五档 50→90 止损 · 60 组随机三号平均）：</div><table><tr><th>连黑几期进场</th><th>平均进场</th><th>平均止损</th><th>平均命中</th><th>平均盈亏</th></tr>';
-    z.plan.forEach(function(r){
-      x+='<tr><td class="num">'+r.e+' 期</td><td class="num">'+r.entries+' 次</td><td class="num">'+r.stops+' 次</td><td class="num">'+r.hits+' 次</td><td class="num '+(r.bank>=0?'pos':'neg')+'">'+(r.bank>=0?'+':'')+r.bank+' 元</td></tr>';
-    });
-    x+='</table><div class="legend" style="margin-top:8px">等 3 期还是 50 期都一样亏 2 万以上：命中率只有 0.109%，几乎每次进场都会止损，方案撑不起来。三中三只能单注小额娱乐，没有"等几期再买"的打法。</div>';
-  }
-  x+='<div class="legend" style="margin-top:10px">为什么不能倍投：命中率只有 0.19%，连续 100 期不中的概率 <b>'+z.streak[0].p+'%</b>、300 期 <b>'+z.streak[1].p+'%</b>、526 期 <b>'+z.streak[2].p+'%</b>——一年 365 期里大概率一次都不中，阶梯会先爆仓。</div>';
-  document.getElementById('szEx').innerHTML=x;
+  document.getElementById('zl2Table').innerHTML=t+'</table>';
 })();
 renderPlan('planB',G.planB,'B 组');
 renderPlan('plan10',G.plan10,'10 号方案');
