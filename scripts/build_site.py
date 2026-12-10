@@ -978,7 +978,10 @@ HTML = r"""<!DOCTYPE html>
   html,body{max-width:100%;overflow-x:hidden}
   .tblWrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
   @media (max-width: 640px){
-    .wrap{padding:12px 10px 36px}
+    html,body{width:100%;overflow-x:hidden}
+    .wrap{width:100%;max-width:100%;padding:12px 10px 36px;overflow-x:hidden}
+    .card{width:100%;max-width:100%}
+    header .sub{overflow-wrap:anywhere;word-break:break-word}
     header h1{font-size:22px}
     header .sub{font-size:11px;line-height:1.5}
     .card{padding:14px 12px;border-radius:14px}
