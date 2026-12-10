@@ -766,14 +766,7 @@ renderPlan('planB',G.planB,'20 号');
          '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
     });
     L+='</table>';
-    var S='<div class="legend" style="margin-top:12px">进场门槛回测（平注 '+z.stake+' 元，赔率 1:'+z.odds+'）：</div>'+
-      '<table style="margin-top:6px"><tr><th>连黑门槛</th><th>下注期数</th><th>样本盈亏</th><th>最大回撤</th></tr>';
-    r.sweep.forEach(function(w){
-      S+='<tr'+(w.e===z.entry?' class="rownow"':'')+'><td class="num">'+w.e+' 期</td><td class="num">'+w.bets+'</td>'+
-         '<td class="num '+(w.bank>=0?'pos':'neg')+'">'+(w.bank>=0?'+':'')+w.bank+'</td><td class="num">'+w.dd+'</td></tr>';
-    });
-    S+='</table>';
-    html+=L+S+'</div>';
+    html+=L+'</div>';
   });
   if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); }
   else { wrap.innerHTML += html; }
@@ -810,14 +803,7 @@ renderPlan('planB',G.planB,'20 号');
          '</td><td class="num">'+(x.stake||'—')+'</td><td>'+res+'</td></tr>';
     });
     L+='</table>';
-    var S='<div class="legend" style="margin-top:12px">进场门槛回测（每期 '+z.total+' 元，1 赔 '+z.odds+'）：</div>'+
-      '<table style="margin-top:6px"><tr><th>连黑门槛</th><th>下注期数</th><th>样本盈亏</th><th>最大回撤</th></tr>';
-    r.sweep.forEach(function(w){
-      S+='<tr'+(w.e===z.entry?' class="rownow"':'')+'><td class="num">'+w.e+' 期</td><td class="num">'+w.bets+'</td>'+
-         '<td class="num '+(w.bank>=0?'pos':'neg')+'">'+(w.bank>=0?'+':'')+w.bank+'</td><td class="num">'+w.dd+'</td></tr>';
-    });
-    S+='</table>';
-    html+=L+S+'</div>';
+    html+=L+'</div>';
   });
   if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); }
   else { wrap.innerHTML += html; }
