@@ -1390,6 +1390,12 @@ HTML = r"""<!DOCTYPE html>
   body.dark .neg{color:#f87171}
   body.dark .foldTip{background:#1b2434;border-color:#2a3a52;color:#9fb0c8}
   body.dark .modeBtn{background:#151d2a;border-color:#2a3a52;color:#c3cee0}
+
+  /* ---- 可买入筛选 ---- */
+  #planArea.filterBuy .card[data-has="0"]{display:none}
+  .anchorNav a.on{background:#1e4fbf;border-color:#1e4fbf;color:#fff}
+  .anchorNav a.on:hover{background:#1b46a8;color:#fff}
+  body.dark .anchorNav a.on{background:#2563eb;border-color:#2563eb;color:#fff}
 </style>
 </head>
 <body>
@@ -1425,7 +1431,7 @@ HTML = r"""<!DOCTYPE html>
   </header>
 
   <nav class="anchorNav">
-    <a href="#cardLatest">最新开奖</a>
+    <a href="#planArea" id="filterBuy">可买入方案</a>
     <a href="#card10">10 号</a>
     <a href="#card20">20 号</a>
     <a href="#cardP4">三连肖</a>
@@ -2232,6 +2238,28 @@ function renderPV(){
   }catch(e){}
 })();
 
+
+
+// ---- 可买入方案筛选 ----
+(function(){
+  var a = document.getElementById('filterBuy');
+  if(!a) return;
+  a.addEventListener('click', function(ev){
+    var area = document.getElementById('planArea');
+    if(!area) return;
+    ev.preventDefault();
+    var on = !area.classList.contains('filterBuy');
+    area.classList.toggle('filterBuy', on);
+    a.classList.toggle('on', on);
+    a.textContent = on ? '可买入（已筛选）' : '可买入方案';
+    if(on){
+      var f = area.querySelector('.card[data-has="1"]');
+      if(f){ f.scrollIntoView({block:'start'}); }
+    } else {
+      area.scrollIntoView({block:'start'});
+    }
+  });
+})();
 
 // ---- 号码冷热着色 ----
 (function(){
