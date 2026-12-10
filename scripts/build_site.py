@@ -1440,7 +1440,7 @@ function renderPlan(elId,p,label){
     html+='<div class="card" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
       '<div class="legend" style="margin-bottom:8px">连黑 30 期才进场，五档 50 → 60 → 70 → 80 → 90（每期 +10），单轮最多亏 350</div>'+
       '<div class="muted">'+nowTxt+'</div>'+
-      '<div class="muted" style="margin-top:8px">本期三肖：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
+      '<div class="muted" style="margin-top:8px">本期三肖连：<b style="color:#d9a441">'+r.trio.replace(/\//g,' / ')+'</b>（'+r.nums.length+' 个号）</div>'+
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
     var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
     var pst,amt,pres;
