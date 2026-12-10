@@ -1285,30 +1285,7 @@ function renderPlan(elId,p,label){
   document.getElementById('zLedger').innerHTML=L+'</table>';
 })();
 
-// ---- 平三肖方案 ----
-(function(){
-  var p=G.planP; if(!p)return;
-  var st=p.status;
-  document.getElementById('pPicks').innerHTML='本期三肖：<b style="color:#d9a441">'+p.trio.join(' / ')+'</b>（'+p.nums.length+' 个号）<div class="chips" style="margin-top:6px">'+
-    p.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
-  var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
-  var _fire=(st.mode!=='bet'&&st.misses>=st.need);
-  var pst,amt,pres;
-  if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
-  else if(_fire){ pst='买入（第 '+(p.entry+1)+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
-  else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
-  L+='<tr style="background:#20242e"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
-     '</td><td style="color:#d9a441">待开</td><td>'+p.trio.join('/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
-  p.log.slice().reverse().forEach(function(r){
-    var lv=r.level?('第 '+r.level+' 期'):'观察';
-    var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
-      :'<span class="muted">不买</span>';
-    L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
-       '<td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
-       '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
-  });
-  document.getElementById('pLedger').innerHTML=L+'</table>';
-})();
+
 
 // ---- 三连肖 220 组 ----
 (function(){
