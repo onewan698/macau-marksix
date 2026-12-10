@@ -964,11 +964,9 @@ HTML = r"""<!DOCTYPE html>
         background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%), rgba(217,164,65,.16), transparent 62%)}
   .card:hover{--ty:-2px}
   .card:hover::after{opacity:1}
-  @media (prefers-reduced-motion: no-preference){
-    .card{opacity:0}
-    .card.reveal{animation:fadeUp .6s cubic-bezier(.33,1,.68,1) both}
-    @keyframes fadeUp{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}
-  }
+  .card.pre{opacity:0;filter:blur(3px)}
+  .card.reveal{animation:fadeUp .62s cubic-bezier(.33,1,.68,1) both}
+  @keyframes fadeUp{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}
   #toTop{position:fixed;right:16px;bottom:18px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.12);
         background:rgba(30,34,44,.9);color:#d9a441;font-size:18px;cursor:pointer;opacity:0;pointer-events:none;
         transition:opacity .3s, transform .3s;z-index:50;backdrop-filter:blur(6px)}
@@ -1576,13 +1574,20 @@ function renderPV(){
     if(typeof document.querySelectorAll !== 'function') return;
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var cards = [].slice.call(document.querySelectorAll('.card'));
-    if(reduce){ cards.forEach(function(c){ c.classList.add('reveal'); }); }
-    else if(typeof IntersectionObserver === 'function'){
+    if(!reduce && typeof IntersectionObserver === 'function'){
+      var vh = window.innerHeight || 800;
+      cards.forEach(function(c){
+        var r = c.getBoundingClientRect();
+        if(r.top > vh * 0.9){ c.classList.add('pre'); }
+      });
       var io = new IntersectionObserver(function(es){
-        es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('reveal'); io.unobserve(en.target); } });
-      }, {threshold:.08, rootMargin:'0px 0px -40px 0px'});
-      cards.forEach(function(c){ io.observe(c); });
-    } else { cards.forEach(function(c){ c.classList.add('reveal'); }); }
+        es.forEach(function(en){
+          if(en.isIntersecting){ en.target.classList.remove('pre'); en.target.classList.add('reveal'); io.unobserve(en.target); }
+        });
+      }, {threshold:.06, rootMargin:'0px 0px -30px 0px'});
+      cards.forEach(function(c){ if(c.classList.contains('pre')) io.observe(c); });
+      setTimeout(function(){ cards.forEach(function(c){ c.classList.remove('pre'); }); }, 2500);
+    }
 
     // 指针倾斜 + 高光（仅鼠标设备）
     if(!reduce && window.matchMedia && window.matchMedia('(pointer:fine)').matches){
