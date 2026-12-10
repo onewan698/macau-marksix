@@ -968,70 +968,21 @@ HTML = r"""<!DOCTYPE html>
 
   <div id="z4Wrap"></div>
 
-  <div class="card" style="margin-top:14px">
-    <h2>三连肖 · 220 组回测（哪些可以买）</h2>
-    <div class="legend" id="zlSum"></div>
-    <div id="zlTop" style="margin-top:10px"></div>
-    <div class="legend" id="zlBuyNote" style="margin-top:12px"></div>
-    <div id="zlBuy"></div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <h2>三连肖 · 全部组合（连黑 30 期可买）</h2>
-    <div class="legend" id="zl2Sum"></div>
-    <div id="zl2Table" style="max-height:560px;overflow:auto;margin-top:10px"></div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <h2>三连肖 · 命中率前三组合（连黑 30 期买，每次赚 500）</h2>
-    <div class="legend" id="zl3Sum"></div>
-    <div id="zl3Table" style="margin-top:10px"></div>
-  </div>
-
-  <div class="card login" style="margin-top:14px">
-    <h2>会员中心</h2>
-    <div id="loginBox">
-      <p class="muted" style="margin-bottom:10px">会员专属：__NDRAW__ 期全量数据 · 频率/遗漏图谱 · 15 算法擂台与资金曲线 · 150 期完整记录。卡密由站长私发（本机记住登录）。</p>
-      <input id="code" placeholder="输入会员卡密" autocomplete="off">
-      <button id="goBtn">解锁</button>
-      <span id="loginMsg" class="neg" style="font-size:13px;margin-left:10px"></span>
-    </div>
-    <div id="memberMeta" class="muted" style="display:none"></div>
-  </div>
-
-  <div id="memberWrap"></div>
-
-  <div class="card" style="margin-top:14px">
-    <h2>庄家为什么必赢：数学 + 心理学</h2>
-    <div class="kpi" id="psyKpi"></div>
-    <p style="margin-top:14px;font-size:14px"><b style="color:#d9a441">庄家的本质：他不跟你对赌，他只抽水。</b>
-    47 倍赔率 = 公允值 49 倍打了 <b>95.9 折</b>。无论开出什么号、无论你怎么选号，庄家稳收投注额的 4.08%。
-    你赌的是运气，方差巨大；庄家赌的是大数定律——投注池越大，他的利润率越逼近一条水平线。
-    散户里总有天天中奖的人，那是你的方差；对庄家来说，那只是他的收入。</p>
-    <p style="margin-top:10px;font-size:14px;color:#9aa3b2">这就是「庄家必赢」四个字的全部含义：<b style="color:#e8eaf0">它不是运气好，是一门方差被人数抹平的生意。</b></p>
-    <h2 style="margin-top:18px">庄家拿捏散户的四层手法</h2>
-    <div style="font-size:13.5px;line-height:1.9">
-    <b class="neg">① 认知层 — 让你相信「你能算」。</b>走势图、冷热号、遗漏表、预测大师，全是获客工具。本站 15 种算法交叉回测：「22.2% 中奖率的冠军」折算约 1 倍标准差（p≈0.3），是运气不是实力（Tversky 小数定律）；但你只看见冠军海报，12 个爆仓算法无人提起（幸存者偏差）。另外「自己选号」会让你下注更狠——Langer 1975 的控制错觉实验：自选号码的人愿意押更多钱，尽管概率纹丝不动。<br>
-    <b class="neg">② 情绪层 — 亏钱比赚钱疼两倍。</b>前景理论：亏 100 元的痛苦 ≈ 赢 100 元快乐的两倍。于是连黑之后你会「倍投回本」，注额像滚雪球；而赔率表上永远写着「每注限红 XXX」——庄家不怕你赢，怕你不来，更怕你的钱比他的多。我们的回测里，倍投×2 的算法 10 连黑就击穿本金。<br>
-    <b class="neg">③ 强化层 — 把你放进斯金纳箱。</b>每天 21:32 准时开奖 + 偶尔中的小奖 = 变率强化，老虎机同款里黏性最强的时间表。「就差 1 个号」是近似命中（near-miss），大脑把它误读成「差点就赢了」，下一期的投注意愿反而上升——差 1 号和差 10 号，在数学上是同一种输。<br>
-    <b class="neg">④ 框架层 — 让钱不像钱。</b>「2 元一注」奶茶化定价，掏钱的痛感被抹平；+70 被贴上「庄家的钱」标签立刻滚回去再押（winning let ride）；「都投了这么多了」是沉没成本；满屏的中大奖捷报是可得性启发——你从没见过爆仓者的新闻，因为爆仓者不上海报。</div>
-    <h2 style="margin-top:18px">你的每一步，庄家都有对策</h2>
-    <div id="psyTable"></div>
-    <h2 style="margin-top:18px">怎么反拿捏（不亏心法）</h2>
-    <div style="font-size:13.5px;line-height:1.9;color:#cfd5e0">
-    ① 固定小额现金流：按计划阶梯下注，输赢不改节奏；② 买完即「提款」——这 0.82 元是当晚的娱乐票价，不是投资；
-    ③ 中奖 +74 请离场，绝不把奖金再押回去；④ 不看走势图、不追冷号、不倍投；
-    ⑤ 本金撑不过 30 天（600 元）就不要开始；⑥ 记住这个游戏的唯一「庄家必赢」版答案：<b style="color:#d9a441">自己当庄家</b>——开网站、做代理、卖数据。所以我们搭了这个站，抽水心理学，也抽流量的水。
-    </div>
-  </div>
-
-  <div class="lockcard" id="lockHint">🔒 <span class="big">图表库、算法擂台与完整记录为<span class="gold">会员内容</span></span><br>
-  <span class="muted">上面的开奖、体检与心理学为游客免费区 —— 往下滚到「会员中心」输入卡密解锁全部内容</span></div>
-<div class="muted" id="pv" style="display:none;text-align:center;margin:16px 0 4px;font-size:12px;opacity:.75"></div>
-</div>
-<div id="wm"></div>
-<div id="mask"></div>
 <script>
+// ---- 已删除区块的占位保护（找不到元素时返回哑对象，避免整页脚本中断）----
+(function(){
+  var _orig = document.getElementById.bind(document);
+  function _ctx(){var n=function(){};return {clearRect:n,fillRect:n,beginPath:n,closePath:n,moveTo:n,lineTo:n,stroke:n,fill:n,arc:n,fillText:n,strokeText:n,save:n,restore:n,setLineDash:n,translate:n,scale:n,rotate:n,drawImage:n,measureText:function(){return {width:0};},createLinearGradient:function(){return {addColorStop:n};},createRadialGradient:function(){return {addColorStop:n};}};}
+  function _dummy(){return {style:{},classList:{add:function(){},remove:function(){},toggle:function(){},contains:function(){return false;}},
+    innerHTML:'',textContent:'',value:'',dataset:{},children:[],childNodes:[],disabled:false,
+    addEventListener:function(){},removeEventListener:function(){},appendChild:function(){},removeChild:function(){},
+    setAttribute:function(){},getAttribute:function(){return null;},focus:function(){},click:function(){},
+    querySelector:function(){return null;},querySelectorAll:function(){return [];},
+    getContext:function(){return _ctx();},getBoundingClientRect:function(){return {width:0,height:0,left:0,top:0};}};}
+  document.getElementById = function(id){ return _orig(id) || _dummy(); };
+})();
+
+
 var G = __GUEST__;
 var ENC = "__ENC__";
 var KH = "__KHA__" + "__KHB__";
