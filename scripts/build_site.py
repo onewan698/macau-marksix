@@ -436,6 +436,51 @@ try:
                 _c += 1
         return _c
 
+    # 方案模拟：随机 60 组三号，五档止损 50-90，不同进场门槛
+    import random as _rnd
+    _rng = _rnd.Random(7)
+    _trios = [tuple(sorted(_rng.sample(range(1, 50), 3))) for _ in range(60)]
+    _numsets = [set(d["numbers"]) for d in draws[30:]]
+    _sz_plan = []
+    for _e in (3, 6, 10, 20, 50):
+        _banks = []
+        _ents = []
+        _stops = []
+        _hs = []
+        for _t in _trios:
+            _ts = set(_t)
+            _lvl = None
+            _prev = 0
+            _bank = 0.0
+            _ent = _bets = _h = _st = 0
+            for _ns in _numsets:
+                _hit = _ts <= _ns
+                if _lvl is None and _prev >= _e:
+                    _lvl = 0
+                    _ent += 1
+                if _lvl is not None:
+                    _s2 = [50, 60, 70, 80, 90][_lvl]
+                    if _hit:
+                        _bank += 600 * _s2
+                        _h += 1
+                        _lvl = None
+                    else:
+                        _bank -= _s2
+                        _lvl += 1
+                        if _lvl >= 5:
+                            _st += 1
+                            _lvl = None
+                _prev = 0 if _hit else _prev + 1
+            _banks.append(round(_bank))
+            _ents.append(_ent)
+            _stops.append(_st)
+            _hs.append(_h)
+        _sz_plan.append({"e": _e,
+                         "bank": round(sum(_banks) / len(_banks)),
+                         "entries": round(sum(_ents) / len(_ents), 1),
+                         "stops": round(sum(_stops) / len(_stops), 1),
+                         "hits": round(sum(_hs) / len(_hs), 2)})
+
     _ex = []
     for _trio in [(1, 2, 3), (11, 22, 33), (5, 15, 25), (7, 17, 27)]:
         _ex.append({"trio": "/".join("%02d" % x for x in _trio),
@@ -450,6 +495,7 @@ try:
                 "b": round(100 * (o * _p6 - (1 - _p6)), 1)} for o in (400, 480, 500, 600, 920)],
         "streak": [{"k": k, "p": round(100 * (1 - _p7) ** k, 1)} for k in (100, 300, 526)],
         "examples": _ex,
+        "plan": _sz_plan,
     }
 except Exception:
     _sz = None
@@ -1153,6 +1199,13 @@ function renderPlan(elId,p,label){
     x+='<tr><td>'+r.trio+'</td><td class="num">'+r.a+' 次</td><td class="num">'+r.b+' 次</td></tr>';
   });
   x+='</table>';
+  if(z.plan){
+    x+='<div class="legend" style="margin-top:14px">方案模拟（6 平码口径 · 赔率 1:600 · 五档 50→90 止损 · 60 组随机三号平均）：</div><table><tr><th>连黑几期进场</th><th>平均进场</th><th>平均止损</th><th>平均命中</th><th>平均盈亏</th></tr>';
+    z.plan.forEach(function(r){
+      x+='<tr><td class="num">'+r.e+' 期</td><td class="num">'+r.entries+' 次</td><td class="num">'+r.stops+' 次</td><td class="num">'+r.hits+' 次</td><td class="num '+(r.bank>=0?'pos':'neg')+'">'+(r.bank>=0?'+':'')+r.bank+' 元</td></tr>';
+    });
+    x+='</table><div class="legend" style="margin-top:8px">等 3 期还是 50 期都一样亏 2 万以上：命中率只有 0.109%，几乎每次进场都会止损，方案撑不起来。三中三只能单注小额娱乐，没有"等几期再买"的打法。</div>';
+  }
   x+='<div class="legend" style="margin-top:10px">为什么不能倍投：命中率只有 0.19%，连续 100 期不中的概率 <b>'+z.streak[0].p+'%</b>、300 期 <b>'+z.streak[1].p+'%</b>、526 期 <b>'+z.streak[2].p+'%</b>——一年 365 期里大概率一次都不中，阶梯会先爆仓。</div>';
   document.getElementById('szEx').innerHTML=x;
 })();
