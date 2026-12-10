@@ -130,7 +130,8 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30):
         peak = max(peak, bank)
         dd = max(dd, peak - bank)
         log.append({"d": str(d), "e": draws[i]["expect"], "s": sp,
-                    "hit": h10, "level": lv_disp, "stake": s, "pnl": pnl, "fire": _fire})
+                    "hit": _hit, "hit10": h10, "hit20": h20,
+                    "level": lv_disp, "stake": s, "pnl": pnl, "fire": _fire})
     n_days = len(eq)
     stat = {"days": n_days, "bets": bets, "entries": entries, "hits": hits,
             "rate": round(hits / bets * 100, 1) if bets else 0,
