@@ -752,8 +752,14 @@ function renderPlan(elId,p,label){
   z.rows.forEach(function(r){
     var last=r.log[r.log.length-1];
     var fire=last.fire, betting=last.level;
+    var firstLv=z.entry+1;
+    var nextLv=betting?last.level+1:0;
+    var nextIdx=betting?nextLv-firstLv:-1;
+    var nextStake=betting?((nextIdx>=0&&nextIdx<r.lad.length)?r.lad[nextIdx]:0):0;
+    var stopped=betting&&(!nextStake);
+    if(stopped){ betting=0; }
     var nowTxt;
-    if(betting){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+last.level+' 期 '+last.stake+' 元</b>'; }
+    if(betting){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+nextLv+' 期 '+nextStake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(z.entry+1)+' 期 '+r.lad[0]+' 元</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(r===z.rows[0]?' id="cardZ4"':'')+' data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
@@ -763,7 +769,7 @@ function renderPlan(elId,p,label){
       '<div class="chips" style="margin-top:6px">'+r.nums.map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
     var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
     var pst,amt,pres;
-    if(betting){ pst='第 '+last.level+' 期'; amt=last.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    if(betting){ pst='第 '+nextLv+' 期'; amt=nextStake; pres='<span style="color:#d9a441">待开奖</span>'; }
     else if(fire){ pst='买入（第 '+(z.entry+1)+' 期）'; amt=r.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
     else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
     L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
