@@ -56,7 +56,8 @@ jobs:
           node scripts/site_smoke_test.js /tmp/site.js VIP-JAST-VL9Z
 
       - name: 发布 index.html
-        run: cp site/index.html index.html
+        run: |
+          cp site/index.html index.html
           rm -f payload.json
 
       - name: 提交数据与站点
@@ -88,5 +89,6 @@ jobs:
           if [ $ec -ne 0 ] && [ $ec -ne 2 ]; then echo "wecom 失败 ec=$ec"; exit 1; fi
           if [ $ec -eq 2 ]; then echo "::notice::企业微信 Webhook 未配置"; fi
           exit 0
+
 
 
