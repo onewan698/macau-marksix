@@ -59,3 +59,4 @@ global.fetch = async (u) => {
   if (bad.length) { console.log('PROBLEMS:\n' + bad.join('\n')); process.exit(2); }
   console.log('All render OK');
 })();
+// trigger nightly 2026-12-11 22:28
