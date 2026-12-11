@@ -49,8 +49,9 @@ jobs:
           python - <<'EOF'
           import re, pathlib
           h = pathlib.Path("site/index.html").read_text(encoding="utf-8")
-          m = re.search(r"(?s)<script>(.*)</script>", h)
-          pathlib.Path("/tmp/site.js").write_text(m.group(1), encoding="utf-8")
+          blocks = re.findall(r"(?s)<script>(.*?)</script>", h)
+          main = next(b for b in blocks if "__bootG" in b)
+          pathlib.Path("/tmp/site.js").write_text(main, encoding="utf-8")
           EOF
           node --check /tmp/site.js
           node scripts/site_smoke_test.js /tmp/site.js VIP-JAST-VL9Z
