@@ -897,7 +897,11 @@ renderPlan('planB',G.planB,'20 号');
   document.getElementById('tkSum').innerHTML='起点 '+t.start+' ｜ 已下注 <b>'+tot.bets+'</b> 期，进场 <b>'+tot.entries+
     '</b> 轮，命中 <b>'+tot.hits+'</b> 次，累计盈亏 <b class="'+cls+'">'+(tot.pnl>=0?'+':'')+tot.pnl+' 元</b>';
   var L='<table><tr><th>方案</th><th>进场轮数</th><th>下注期数</th><th>命中次数</th><th>盈亏</th></tr>';
-  t.rows.forEach(function(r){
+  var rows=(t.rows||[]).filter(function(r){ return (r.bets||0)>0; });
+  if(!rows.length){
+    L+='<tr><td colspan="5" class="muted">暂无下单记录（所有方案都在观察中）</td></tr>';
+  }
+  rows.forEach(function(r){
     L+='<tr><td>'+r.name+'</td><td class="num">'+r.entries+'</td><td class="num">'+r.bets+
        '</td><td class="num">'+r.hits+'</td><td class="num '+(r.pnl>=0?'pos':'neg')+'">'+
        (r.pnl>=0?'+':'')+r.pnl+'</td></tr>';
