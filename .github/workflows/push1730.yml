@@ -1,0 +1,29 @@
+name: push1730
+
+"on":
+  schedule:
+    - cron: "30 9 * * *"   # 北京时间 17:30（UTC 09:30）
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 生成下单清单
+        run: python scripts/build_site.py
+
+      - name: 推送企业微信
+        env:
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+        run: python scripts/wecom_push.py
