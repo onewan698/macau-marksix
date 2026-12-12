@@ -1068,6 +1068,84 @@ _track = {"start": TRACK_START, "rows": _track_rows,
                     "hits": sum(r["hits"] for r in _track_rows),
                     "pnl": sum(r["pnl"] for r in _track_rows)}}
 
+# ---- 每日下单清单（供企业微信推送）----
+_push = {"next_date": None, "next_expect": None, "items": [], "watch": [], "total": 0}
+try:
+    _push["next_date"] = _nd_date
+    _push["next_expect"] = _nd_expect
+    def _add(name, lv, stake, note=None, nums=None):
+        _push["items"].append({"name": name, "lv": lv, "stake": int(stake),
+                               "note": note or "", "nums": list(nums or [])})
+        _push["total"] += int(stake)
+    # 10 号 / 20 号
+    if _t_status and _t_status.get("mode") == "bet":
+        _add("10 号特码方案", _t_status["level"], _t_status["stake"],
+             "10 个号 · 每号 %d 元" % round(_t_status["stake"] / 10), _t_picks_next)
+    elif _t_status:
+        _push["watch"].append("10 号特码方案（观察中）")
+    if _b_status and _b_status.get("mode") == "bet":
+        _add("20 号特码方案", _b_status["level"], _b_status["stake"],
+             "20 个号 · 每号 %d 元" % round(_b_status["stake"] / 20), _b_picks_next)
+    elif _b_status:
+        _push["watch"].append("20 号特码方案（%s）" % _b_status.get("next_action", "观察中"))
+    # 三连肖
+    for _r in (_p4.get("rows") if _p4 else []):
+        _s = _r.get("status") or {}
+        if _s.get("mode") == "bet":
+            _add("三连肖 %s" % _r["trio"], _s.get("level"), _s.get("stake"),
+                 "三肖全中 · 号码 %d 个" % len(_r.get("nums", [])), _r.get("nums"))
+    # 三肖中特（下一期 = 已下注档位 +1）
+    if _z4:
+        for _r in _z4.get("rows", []):
+            _log = _r.get("log") or []
+            _last = _log[-1] if _log else None
+            _lad = _r.get("lad") or []
+            if _last and _last.get("level") and not _last.get("hit"):
+                _nlv = _last["level"] + 1
+                _idx = _nlv - (Z_ENTRY + 1)
+                if 0 <= _idx < len(_lad):
+                    _add("三肖中特 %s" % _r["trio"], _nlv, _lad[_idx],
+                         "12 个号 · 每号 %d 元" % round(_lad[_idx] / len(_r.get("nums", [1]))), _r.get("nums"))
+                else:
+                    _push["watch"].append("三肖中特 %s（本轮止损）" % _r["trio"])
+            elif _last and _last.get("fire"):
+                _add("三肖中特 %s" % _r["trio"], Z_ENTRY + 1, _lad[0] if _lad else 0,
+                     "12 个号 · 每号 %d 元" % round((_lad[0] if _lad else 0) / 12), _r.get("nums"))
+            else:
+                _push["watch"].append("三肖中特 %s（已连黑 %d 期，满 %d 期进场）" % (_r["trio"], _r.get("cur", 0), Z_ENTRY))
+    # 四连肖（20 起、每期 +5）
+    if _p4x:
+        for _r in _p4x.get("rows", []):
+            _log = _r.get("log") or []
+            _last = _log[-1] if _log else None
+            _base, _step, _en = _p4x["base"], _p4x["step"], _p4x["entry"]
+            if _last and _last.get("lv") and not _last.get("hit"):
+                _nlv = _last["lv"] + 1
+                _stake = _base + _step * (_nlv - 1)
+                _add("四连肖 %s" % _r["trio"], _nlv, _stake, "四肖：%s" % _r["trio"], _r.get("nums"))
+            elif _r.get("cur", 0) >= _en:
+                _add("四连肖 %s" % _r["trio"], 1, _base, "四肖：%s" % _r["trio"], _r.get("nums"))
+            else:
+                _push["watch"].append("四连肖 %s（已连黑 %d 期，满 %d 期进场）" % (_r["trio"], _r.get("cur", 0), _en))
+    # 复式三肖（20 起、每期 +20）
+    if _p3f:
+        for _r in _p3f.get("rows", []):
+            _log = _r.get("log") or []
+            _last = _log[-1] if _log else None
+            _en = _r.get("entry") or _p3f["entry"]
+            _base, _step = _p3f["base"], _p3f["step"]
+            if _last and _last.get("lv") and not _last.get("hit"):
+                _nlv = _last["lv"] + 1
+                _add("复式三肖 %s" % _r["trio"], _nlv, _base + _step * (_nlv - 1),
+                     "4 组三肖 · 每注 %d 元" % round((_base + _step * (_nlv - 1)) / 4), _r.get("nums"))
+            elif _r.get("cur", 0) >= _en:
+                _add("复式三肖 %s" % _r["trio"], 1, _base, "4 组三肖 · 每注 %d 元" % round(_base / 4), _r.get("nums"))
+            else:
+                _push["watch"].append("复式三肖 %s（已连黑 %d 期，满 %d 期进场）" % (_r["trio"], _r.get("cur", 0), _en))
+    (ROOT / "data/daily_push.json").write_text(json.dumps(_push, ensure_ascii=False, indent=1), encoding="utf-8")
+except Exception as _e:
+    print("下单清单生成失败:", _e)
+
 guest = {
     "track": _track,
     "updated": datetime.now().strftime("%Y-%m-%d %H:%M"),

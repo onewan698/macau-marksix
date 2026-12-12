@@ -1,58 +1,78 @@
 # -*- coding: utf-8 -*-
-"""wecom_push.py — 每晚战报推送到企业微信群机器人
-配置: 把机器人 Webhook 写进 data/wecom_webhook.txt（整行 URL）
-     或设置环境变量 WECOM_WEBHOOK
-用法: python wecom_push.py [--test]
+"""每晚把「下单清单」推送到企业微信群机器人。
+
+数据来源：data/daily_push.json（由 build_site.py 生成）
+Webhook：环境变量 WECOM_WEBHOOK（GitHub Secret），或 data/wecom_webhook.txt（本地）
+用法：python scripts/wecom_push.py [--test] [--dry]
 """
 import json
+import os
 import sys
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CFG = ROOT / "data/wecom_webhook.txt"
 SITE = "https://301399.xyz"
+ORD = "①②③④⑤⑥⑦⑧⑨⑩"
 
 
 def load_hook():
-    import os
     hook = os.environ.get("WECOM_WEBHOOK", "").strip()
     if hook:
         return hook
-    if CFG.exists():
-        return CFG.read_text(encoding="utf-8").strip()
+    cfg = ROOT / "data/wecom_webhook.txt"
+    if cfg.exists():
+        return cfg.read_text(encoding="utf-8").strip()
     return ""
 
 
-def build_content():
-    draws = sorted(json.loads((ROOT / "data/draws_raw.json").read_text(encoding="utf-8")),
-                   key=lambda d: d["expect"])
-    last = draws[-1]
+def load_plan():
+    p = ROOT / "data/daily_push.json"
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def fmt_nums(nums, per_line=10):
+    if not nums:
+        return ""
+    parts = ["%02d" % n for n in nums]
+    lines = [" ".join(parts[i:i + per_line]) for i in range(0, len(parts), per_line)]
+    return "\n".join('<font color="comment">%s</font>' % ln for ln in lines)
+
+
+def build_content(plan):
+    if not plan or not plan.get("items"):
+        d = datetime.now().strftime("%Y-%m-%d %H:%M")
+        return "## 六合彩提醒\n> %s\n> 今晚没有可买入的方案（全部观察中）\n[打开网站](%s)" % (d, SITE)
+
+    exp = plan.get("next_expect") or ""
+    date = plan.get("next_date") or ""
+    total = plan.get("total") or 0
     lines = []
-    lines.append("# 数据档案馆战报 · %s" % last["openTime"][:10])
-    lines.append("> 期号 <font color=\"info\">%s</font> ｜ 特码 <font color=\"warning\">%02d</font> %s %s" % (
-        last["expect"], last["special"], last["special_color"], last["special_zodiac"]))
-    st = ROOT / "data/streak_status.json"
-    if st.exists():
-        s = json.loads(st.read_text(encoding="utf-8"))
-        if s.get("signal"):
-            lines.append("> <font color=\"warning\">🚨 进场信号：连黑 %d 期 → 下一期(%s) 第 9 档 100 元</font>" % (
-                s["streak"], s["next_date"]))
-        else:
-            lines.append("> 观察模式：连黑 %d/%d 期（差 %d 期触发），下一期不下注" % (
-                s["streak"], s["entry_after"], s["entry_after"] - s["streak"]))
-    rb = ROOT / "data/real_bets.json"
-    if rb.exists():
-        r = json.loads(rb.read_text(encoding="utf-8"))
-        pending = [b for b in r.get("bets", []) if b.get("state") == "pending"]
-        if pending:
-            b = pending[-1]
-            lines.append("> 实票：%s 第%d档 %d 元 ｜ %s" % (
-                b["date"], b.get("level", 1), b.get("stake", 0),
-                " ".join("%02d" % x for x in b["picks"])))
-    if SITE:
-        lines.append("[打开网站](%s)" % SITE)
+    lines.append("## 六合彩 %s 期 · 下单清单" % exp)
+    lines.append("> %s 开奖 ｜ 合计 **%d 元**" % (date, total))
+    lines.append("")
+
+    for i, it in enumerate(plan["items"]):
+        mark = ORD[i] if i < len(ORD) else "%d." % (i + 1)
+        lines.append("**%s %s ｜ 第 %s 期 ｜ %d 元**" % (mark, it["name"], it.get("lv", "-"), it["stake"]))
+        note = it.get("note") or ""
+        if note:
+            lines.append("> %s" % note)
+        n = fmt_nums(it.get("nums") or [])
+        if n:
+            lines.append(n)
+        lines.append("")
+
+    watch = plan.get("watch") or []
+    if watch:
+        head = "观察中（%d 个）：" % len(watch)
+        lines.append(head + "；".join(watch))
+        lines.append("")
+
+    lines.append("[打开网站](%s)" % SITE)
     return "\n".join(lines)
 
 
@@ -60,31 +80,40 @@ def send(content, hook):
     body = json.dumps({"msgtype": "markdown", "markdown": {"content": content}},
                       ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(hook, data=body,
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
+                                 headers={"Content-Type": "application/json; charset=utf-8"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
 
 
 def main():
     hook = load_hook()
     if not hook:
-        print("未配置 Webhook：请把企业微信群机器人地址写入 data/wecom_webhook.txt")
+        print("未配置 Webhook：请设置环境变量 WECOM_WEBHOOK 或写入 data/wecom_webhook.txt")
         sys.exit(2)
-    content = build_content()
+
     if "--test" in sys.argv:
-        content = "## 测试消息\n> 企业微信推送配置成功 · " + datetime.now().strftime("%Y-%m-%d %H:%M")
+        content = "## 六合彩提醒 测试 ✅\n> 推送通道已打通 · %s\n[打开网站](%s)" % (
+            datetime.now().strftime("%Y-%m-%d %H:%M"), SITE)
+    else:
+        content = build_content(load_plan())
+
+    if "--dry" in sys.argv:
+        print(content)
+        return
+
     try:
         r = send(content, hook)
     except Exception as e:
         print("推送失败:", type(e).__name__, e)
         sys.exit(1)
+
     if r.get("errcode") == 0:
         print("推送成功")
+        print("---- 内容 ----")
+        print(content)
     else:
         print("推送返回错误:", r)
         sys.exit(1)
-    print("---- 内容 ----")
-    print(content)
 
 
 if __name__ == "__main__":
