@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""每晚把「下单清单」推送到企业微信群机器人。
+"""每晚把「下单清单」推送到企业微信群机器人（简洁下单格式）。
 
 数据来源：data/daily_push.json（由 build_site.py 生成）
 Webhook：环境变量 WECOM_WEBHOOK（GitHub Secret），或 data/wecom_webhook.txt（本地）
@@ -14,7 +14,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://301399.xyz"
-ORD = "①②③④⑤⑥⑦⑧⑨⑩"
 
 
 def load_hook():
@@ -34,50 +33,59 @@ def load_plan():
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def fmt_nums(nums, per_line=10):
-    if not nums:
-        return ""
-    parts = ["%02d" % n for n in nums]
-    lines = [" ".join(parts[i:i + per_line]) for i in range(0, len(parts), per_line)]
-    return "\n".join('<font color="comment">%s</font>' % ln for ln in lines)
+def n2(nums):
+    return " ".join("%02d" % n for n in nums)
+
+
+def per_num(stake, count):
+    return max(1, round(stake / count)) if count else stake
 
 
 def build_content(plan):
     if not plan or not plan.get("items"):
         d = datetime.now().strftime("%Y-%m-%d %H:%M")
-        return "## 六合彩提醒\n> %s\n> 今晚没有可买入的方案（全部观察中）\n[打开网站](%s)" % (d, SITE)
+        return "%s\n今晚无可买入方案（全部观察中）\n%s" % (d, SITE)
 
     exp = plan.get("next_expect") or ""
     date = plan.get("next_date") or ""
     total = plan.get("total") or 0
-    lines = []
-    lines.append("## 六合彩 %s 期 · 下单清单" % exp)
-    lines.append("> %s 开奖 ｜ 合计 **%d 元**" % (date, total))
-    lines.append("")
+    items = plan["items"]
 
-    for i, it in enumerate(plan["items"]):
-        mark = ORD[i] if i < len(ORD) else "%d." % (i + 1)
-        lines.append("**%s %s ｜ 第 %s 期 ｜ %d 元**" % (mark, it["name"], it.get("lv", "-"), it["stake"]))
-        note = it.get("note") or ""
-        if note:
-            lines.append("> %s" % note)
-        n = fmt_nums(it.get("nums") or [])
-        if n:
-            lines.append(n)
+    special_lines = []      # 特码类（号码 / 三肖）
+    groups = {}             # 其他玩法：标题 -> 行列表
+
+    for it in items:
+        name = it["name"]
+        nums = it.get("nums") or []
+        stake = int(it["stake"])
+        if name.startswith("10 号") or name.startswith("20 号"):
+            special_lines.append("特 %s  各%d" % (n2(nums), per_num(stake, len(nums) or 1)))
+        elif name.startswith("三肖中特"):
+            trio = name.replace("三肖中特 ", "")
+            special_lines.append("特  %s  各%d" % (trio, per_num(stake, len(nums) or 12)))
+        elif name.startswith("四连肖"):
+            groups.setdefault("四连肖：", []).append("%s-%d" % (name.replace("四连肖 ", "").replace("/", " "), stake))
+        elif name.startswith("三连肖"):
+            groups.setdefault("三连肖：", []).append("%s-%d" % (name.replace("三连肖 ", "").replace("/", " "), stake))
+        elif name.startswith("复式三肖"):
+            groups.setdefault("复式三肖：", []).append("%s-%d" % (name.replace("复式三肖 ", "").replace("/", " "), stake))
+        else:
+            groups.setdefault("其他：", []).append("%s-%d" % (name, stake))
+
+    lines = ["%s 期 · %s" % (exp, date), ""]
+    lines.extend(special_lines)
+    if special_lines:
         lines.append("")
-
-    watch = plan.get("watch") or []
-    if watch:
-        head = "观察中（%d 个）：" % len(watch)
-        lines.append(head + "；".join(watch))
+    for title, rows in groups.items():
+        lines.append(title)
+        lines.extend(rows)
         lines.append("")
-
-    lines.append("[打开网站](%s)" % SITE)
-    return "\n".join(lines)
+    lines.append("合计：%d" % total)
+    return "\n".join(lines).rstrip()
 
 
 def send(content, hook):
-    body = json.dumps({"msgtype": "markdown", "markdown": {"content": content}},
+    body = json.dumps({"msgtype": "text", "text": {"content": content}},
                       ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(hook, data=body,
                                  headers={"Content-Type": "application/json; charset=utf-8"})
@@ -92,7 +100,7 @@ def main():
         sys.exit(2)
 
     if "--test" in sys.argv:
-        content = "## 六合彩提醒 测试 ✅\n> 推送通道已打通 · %s\n[打开网站](%s)" % (
+        content = "六合彩提醒 测试 ✅\n推送通道已打通 · %s\n%s" % (
             datetime.now().strftime("%Y-%m-%d %H:%M"), SITE)
     else:
         content = build_content(load_plan())
