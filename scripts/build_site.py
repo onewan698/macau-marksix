@@ -1000,7 +1000,7 @@ try:
     _hist_next = [d for d in draws if d["openTime"][:10] < str(_nd)]
     _t_picks_next = sorted(_picks10(_hist_next, _nd))
     _b_picks_next = sorted(_picks20(_hist_next, _nd))
-    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.6, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START, cool=5)
+    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.6, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START, cool=8)
     _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.3, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1, since=TRACK_START, cool=5)
     _b_stat = _b_status = _b_log = None   # 20 号方案已下线
     _last_ds = draws[-1]["openTime"][:10]
