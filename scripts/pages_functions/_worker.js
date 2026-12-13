@@ -17,6 +17,10 @@ export default {
     const sfs = request.headers.get('sec-fetch-site');
     if (sfs === 'cross-site') return j({error:'forbidden'}, 403);
     const ip = request.headers.get('cf-connecting-ip') || '0.0.0.0';
+    if (url.pathname === '/api/pushdata'){
+      if (request.headers.get('x-push-key') !== SECRET) return j({error:'forbidden'}, 403);
+      return new Response(DATA, {headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
+    }
     if (url.pathname === '/api/ticket'){
       const t = Date.now();
       const sig = await hmacHex(t + '|' + ip);
