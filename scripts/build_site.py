@@ -540,6 +540,8 @@ try:
                     _lvl += 1
                     if _lvl >= 5:
                         _lvl = None
+                        _cool5 = 5
+                        _cool4 = 5
             _prev = 0 if _x else _prev + 1
         _sizes = sorted((5 if ZIDX[z] == _yi2 else 4 for z in _trio2), reverse=True)
         _zl2_rows.append({"trio": "/".join(_trio2), "cur": _cur,
@@ -622,11 +624,16 @@ try:
             _cur4 += 1
         _lvl = None
         _prev = 0
+        _cool4 = 0
         _log4 = []
         _s_ent = _s_bets = _s_hits = 0
         _s_pnl = 0.0
         for _i4, _x in enumerate(_h4):
-            _ent = _lvl is None and _prev >= _en4
+            if _cool4 > 0:
+                _cool4 -= 1
+                _ent = False
+            else:
+                _ent = _lvl is None and _prev >= _en4
             _in_since = _d4_date = draws[30 + _i4]["openTime"][:10] >= TRACK_START
             if _ent:
                 _lvl = 0
@@ -653,7 +660,12 @@ try:
             _log4.append({"d": _d4["openTime"][:10], "e": _d4["expect"], "s": _d4["special"],
                           "hit": _x, "level": _lv_disp, "stake": _st,
                           "fire": (_lv_disp is None and _prev >= _en4)})
-        if _lvl is None:
+        if _lvl is None and _cool4 > 0:
+            _need4 = max(0, _en4 - _cur4)
+            _st4 = {"mode": "watch", "misses": _cur4, "need": _en4, "level": None,
+                    "stake": 0, "cool": _cool4,
+                    "next_action": "冷却中：还剩 %d 期（之后再看连黑）" % _cool4}
+        elif _lvl is None:
             _need4 = max(0, _en4 - _cur4)
             _nxt4 = ("可以买：下一期第 %d 期 50 元" % (_en4 + 1) if _need4 == 0
                      else "观察中：还差 %d 期（进场第 %d 期 50 元）" % (_need4, _en4 + 1))
@@ -703,12 +715,18 @@ try:
             _cur5 += 1
         _lvl = None
         _prev = 0
+        _cool5 = 0
         _log5 = []
         _s_ent5 = _s_bets5 = _s_hits5 = 0
         _s_pnl5 = 0.0
         for _i5, _x in enumerate(_h5):
             _in_since5 = draws[30 + _i5]["openTime"][:10] >= TRACK_START
-            if _lvl is None and _prev >= _en5:
+            if _cool5 > 0:
+                _cool5 -= 1
+                _cool_ent = False
+            else:
+                _cool_ent = _lvl is None and _prev >= _en5
+            if _cool_ent:
                 _lvl = 0
                 if _in_since5:
                     _s_ent5 += 1
@@ -739,7 +757,7 @@ try:
                         "rate": round(100.0 * sum(_h5) / len(_h5), 2),
                         "be": round(100.0 * _cov5 / 47, 2),
                         "nums": [x for x in range(1, 50) if ORD[(_yi5 - (x - 1)) % 12] in _set5],
-                        "cur": _cur5, "entry": _en5, "log": _log5[-20:],
+                        "cur": _cur5, "entry": _en5, "cool": _cool5, "log": _log5[-20:],
                         "since": {"entries": _s_ent5, "bets": _s_bets5, "hits": _s_hits5, "pnl": round(_s_pnl5)}})
     _z4 = {"rows": _z4rows, "entry": 4}
 except Exception:
@@ -1942,7 +1960,8 @@ function renderPlan(elId,p,label){
     var nowTxt;
     if(st.mode==='bet'){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期 '+st.stake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">'+(st.next_action||'可以买')+'</b>'; }
-    else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 30 期进场）'; }
+    else if(st.cool){ nowTxt='<b style="color:#d9a441">冷却中：还剩 '+st.cool+' 期</b>（止损后休整）'; }
+    else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 '+(r.entry||30)+' 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4"':'')+' data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
 
       '<div class="muted">'+nowTxt+'</div>'+
@@ -1989,6 +2008,7 @@ function renderPlan(elId,p,label){
     var nowTxt;
     if(betting){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+nextLv+' 期 '+nextStake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+((r.entry||z.entry)+1)+' 期 '+r.lad[0]+' 元</b>'; }
+    else if(r.cool){ nowTxt='<b style="color:#d9a441">冷却中：还剩 '+r.cool+' 期</b>（止损后休整）'; }
     else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+(r.entry||z.entry)+' 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(r===z.rows[0]?' id="cardZ4"':'')+' data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
 

@@ -712,7 +712,8 @@ function renderPlan(elId,p,label){
     var nowTxt;
     if(st.mode==='bet'){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期 '+st.stake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">'+(st.next_action||'可以买')+'</b>'; }
-    else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 30 期进场）'; }
+    else if(st.cool){ nowTxt='<b style="color:#d9a441">冷却中：还剩 '+st.cool+' 期</b>（止损后休整）'; }
+    else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 '+(r.entry||30)+' 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4"':'')+' data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
 
       '<div class="muted">'+nowTxt+'</div>'+
@@ -759,6 +760,7 @@ function renderPlan(elId,p,label){
     var nowTxt;
     if(betting){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+nextLv+' 期 '+nextStake+' 元</b>'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+((r.entry||z.entry)+1)+' 期 '+r.lad[0]+' 元</b>'; }
+    else if(r.cool){ nowTxt='<b style="color:#d9a441">冷却中：还剩 '+r.cool+' 期</b>（止损后休整）'; }
     else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+(r.entry||z.entry)+' 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(r===z.rows[0]?' id="cardZ4"':'')+' data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
 
