@@ -185,7 +185,7 @@ ZIDX = {z: i for i, z in enumerate(ORD)}
 Z_LAD = [195, 325, 455, 585, 845]   # 13 个号 × 每号注额(15/21/29/40/55)
 Z_ENTRY = 4
 Z_TRIO = ["马", "蛇", "龙"]
-Z_MULT = 47.0 / 13 - 1
+Z_MULT = 46.0 / 13 - 1
 _ZCNY = [("2024-02-10", "龙"), ("2025-01-29", "蛇"), ("2026-02-17", "马"),
          ("2027-02-06", "羊"), ("2028-01-26", "猴"), ("2029-02-13", "鸡")]
 
@@ -705,7 +705,7 @@ try:
         _per5 = []
         _cum5 = 0
         for _j in range(5):
-            _k = int(-((500 + _cum5) // -(47 - _cov5)))
+            _k = int(-((500 + _cum5) // -(46 - _cov5)))
             _k = ((_k + 4) // 5) * 5   # 每号注额必须是 5 的倍数
             if _k < 1:
                 _k = 1
@@ -747,19 +747,19 @@ try:
                         _lvl = None
                 if _in_since5:
                     _s_bets5 += 1
-                    _s_pnl5 += (round(_st5 * (47.0 / _cov5 - 1)) if _x else -_st5)
+                    _s_pnl5 += (round(_st5 * (46.0 / _cov5 - 1)) if _x else -_st5)
                     if _x:
                         _s_hits5 += 1
             _prev = 0 if _x else _prev + 1
             _d5 = draws[30 + _i5]
             _log5.append({"d": _d5["openTime"][:10], "e": _d5["expect"], "s": _d5["special"],
                           "hit": _x, "level": _lv, "stake": _st5,
-                          "pnl": (round(_st5 * (47.0 / _cov5 - 1)) if (_lv and _x) else -_st5),
+                          "pnl": (round(_st5 * (46.0 / _cov5 - 1)) if (_lv and _x) else -_st5),
                           "fire": (_lv is None and _prev >= _en5)})
         _z4rows.append({"trio": "/".join(_t5), "cov": _cov5, "lad": _lad5, "per": _per5,
                         "stop": sum(_lad5),
                         "rate": round(100.0 * sum(_h5) / len(_h5), 2),
-                        "be": round(100.0 * _cov5 / 47, 2),
+                        "be": round(100.0 * _cov5 / 46, 2),
                         "nums": [x for x in range(1, 50) if ORD[(_yi5 - (x - 1)) % 12] in _set5],
                         "cur": _cur5, "entry": _en5, "cool": _cool5, "log": _log5[-20:],
                         "since": {"entries": _s_ent5, "bets": _s_bets5, "hits": _s_hits5, "pnl": round(_s_pnl5)}})
@@ -1000,8 +1000,8 @@ try:
     _hist_next = [d for d in draws if d["openTime"][:10] < str(_nd)]
     _t_picks_next = sorted(_picks10(_hist_next, _nd))
     _b_picks_next = sorted(_picks20(_hist_next, _nd))
-    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START, cool=8)
-    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1, since=TRACK_START, cool=5)
+    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.6, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START, cool=8)
+    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.3, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1, since=TRACK_START, cool=5)
     _last_ds = draws[-1]["openTime"][:10]
     _today_s = datetime.now().strftime("%Y-%m-%d")
     if _last_ds < _today_s:
@@ -1137,7 +1137,7 @@ def _sim_num(N, lad, entry, cool):
             lv = lvl + entry + 1
             bets += 1
             if hit:
-                pnl = round(stake * (47.0 / N - 1))
+                pnl = round(stake * (46.0 / N - 1))
                 hits += 1
                 lvl = None
             else:
@@ -1333,11 +1333,11 @@ guest = {
     "planZ": ({"trio": _z_trio, "nums": _z_nums, "lad": Z_LAD, "entry": Z_ENTRY,
                "mult": Z_MULT, "stat": _z_stat, "status": _z_status, "log": _z_log,
                "compare": _z_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
-"planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": B_ENTRY, "entry20": 0, "mult": 1.35, "first": B_ENTRY + 1,
+"planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": B_ENTRY, "entry20": 0, "mult": 1.3, "first": B_ENTRY + 1,
                "next_date": _nd_date, "next_expect": _nd_expect,
                "stat": _b_stat, "status": _b_status, "log": _b_log} if _b_picks_next else None),
     "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20, "first": 4,
-                "mult": 3.7, "stat": _t_stat, "status": _t_status, "log": _t_log,
+                "mult": 3.6, "stat": _t_stat, "status": _t_status, "log": _t_log,
                 "next_date": _nd_date, "next_expect": _nd_expect}
                if _t_picks_next else None),
     "real": ({"plan": real.get("plan"), "mode": real.get("mode", "ladder"),
@@ -1805,7 +1805,7 @@ function kpiItem(l,v,s){kpi.innerHTML+='<div>'+l+'<b>'+v+'</b><span class="muted
 kpiItem('全部位置均匀性','p = '+G.chi2.any[1],'卡方 '+G.chi2.any[0]+'（df=48）');
 kpiItem('特码均匀性','p = '+G.chi2.sp[1],'卡方 '+G.chi2.sp[0]);
 kpiItem('理论中奖率','20.4%','10/49，任何算法都改变不了');
-kpiItem('日投 20 元的期望盈亏','-0.82 元/期','赔率 47：47/49-1 = 4.08% 抽水');
+kpiItem('日投 20 元的期望盈亏','-1.23 元/期','赔率 46：46/49-1 = 6.12% 抽水');
 document.getElementById('cz').innerHTML=
   Object.entries(G.color).map(function(p){return '<span style="color:'+CVAL[p[0]]+'">'+p[0]+' '+p[1]+'</span>';}).join(' ｜ ')+
   '<br>生肖: '+Object.entries(G.zodiac).sort(function(a,b){return b[1]-a[1];}).map(function(p){return p[0]+' '+p[1];}).join(' · ');
@@ -1842,9 +1842,9 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   var pk=document.getElementById('psyKpi');
   function pi(l,v,s){pk.innerHTML+='<div>'+l+'<b>'+v+'</b><span class="muted">'+s+'</span></div>';}
   var p20=Math.pow(39/49,20);
-  pi('庄家抽水率','4.08%','47 = 49 × 0.959，写死在赔率里');
-  pi('若日投注池 100 万','庄家日赚 4.08 万','大数定律：池子越大，利润率越平');
-  pi('散户日投 20 元的期望','-298 元/年','0.0408 × 20 × 365');
+  pi('庄家抽水率','6.12%','46 = 49 × 0.939，写死在赔率里');
+  pi('若日投注池 100 万','庄家日赚 6.12 万','大数定律：池子越大，利润率越平');
+  pi('散户日投 20 元的期望','-449 元/年','0.0408 × 20 × 365');
   pi('连续 20 天颗粒无收',''+(p20*100).toFixed(1)+'%','全样本里期望出现 ≈'+Math.round(G.n*p20*(39/49))+' 次——倍投杀手');
   var rows=[
     ['你追「41 已遗漏 126 期，该出了」','固定赔率不因遗漏改变：遗漏 126 期和 1 期的票一个价','追冷 = 原价买随机票，抽水照付'],
@@ -1862,7 +1862,7 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
 function memberHTML(){
   return '<div class="card" style="margin-top:14px"><h2>号码出现频率（全部 7 个位置，虚线 = 期望值）</h2><div id="freqChart"></div></div>'+
   '<div class="card" style="margin-top:14px"><h2>特码遗漏（距上次开出的期数）</h2><div id="missChart"></div></div>'+
-  '<div class="card" style="margin-top:14px"><h2>算法擂台：15 种算法交叉回测 · 每天 10 个特码号 × 2 元，押 1 赔 47（本金 500 元）</h2><div id="btTable"></div>'+
+  '<div class="card" style="margin-top:14px"><h2>算法擂台：15 种算法交叉回测 · 每天 10 个特码号 × 2 元，押 1 赔 46（本金 500 元）</h2><div id="btTable"></div>'+
   '<h2 style="margin-top:18px">样本外验证：上半场冠军 → 下半场表现</h2><div id="oosTable"></div>'+
   '<h2 style="margin-top:18px">资金曲线（线性刻度，粗线 = 保本 500 元，中途断线 = 爆仓出局）</h2><div id="eqChart"></div><div class="legend" id="btNote"></div></div>'+
   '<div class="card" style="margin-top:14px"><h2>实票完整账本 <span id="realFull"></span></h2><div id="realTable2"></div></div>'+
@@ -1926,7 +1926,7 @@ function renderMember(D){
   document.getElementById('btNote').innerHTML=
     '15 种算法的中奖率全部贴着 20.4%（±抽样噪声）——选号改变不了概率。'+
     '「日干五行相生」「日期密码学」的盈利属于 871 天长跑里的幸存者偏差，样本外验证显示优势并不稳定延续；'+
-    '抽水 4.08% 意味着每投 20 元期望亏 0.82 元，12/15 算法在 500 元本金下爆仓离场。'+
+    '抽水 6.12% 意味着每投 20 元期望亏 1.23 元，12/15 算法在 500 元本金下爆仓离场。'+
     '玄学可以信仰，期望值是数学——想「赚到钱」的唯一办法是少投、见好就收。';
 
   if(D.real){
@@ -2268,7 +2268,7 @@ renderPlan('planB',G.planB,'20 号');
     var bet=(st.mode==='bet');
     var fire=(!bet && !st.cool && (st.misses||0)>=(st.need||0));
     var nowTxt;
-    if(bet){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(47/p.N-1))+' 元）</b>'; }
+    if(bet){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(46/p.N-1))+' 元）</b>'; }
     else if(st.cool){ nowTxt='<b style="color:#d9a441">冷却中：还剩 '+st.cool+' 期</b>（止损后休整）'; }
     else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(p.entry+1)+' 注 '+p.lad[0]+' 元</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+(st.misses||0)+'</b> 期（满 '+p.entry+' 期进场）'; }
@@ -2333,7 +2333,7 @@ renderPlan('planB',G.planB,'20 号');
     var lad0=(p.lad&&p.lad[0])||0;
     var txt, color='#8b93a1';
     if(st.mode==='bet'){
-      txt='下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(is10?3.7:1.35))+' 元）';
+      txt='下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(is10?3.6:1.3))+' 元）';
       color='#d9a441';
     } else if(st.cool){
       txt='冷却中：还剩 '+st.cool+' 期（'+(is10?'10':'20')+' 号止损后休整）';
