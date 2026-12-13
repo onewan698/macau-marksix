@@ -1,7 +1,7 @@
 name: nightly
 "on":
   schedule:
-    - cron: "32 13 * * *"   # 每天北京时间 21:32（UTC 13:32）
+    - cron: "33 13 * * *"   # 每天北京时间 21:33（UTC 13:33）
   workflow_dispatch: {}
   push:
     paths:

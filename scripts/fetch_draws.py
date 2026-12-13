@@ -219,7 +219,7 @@ def main():
     today_issue = issue_for_date(now)
     if now >= draw_time and today_issue not in merged:
         print("源站尚未发布 %s, 等待中(最多240秒)..." % today_issue, flush=True)
-        for _ in range(16):
+        for _ in range(60):
             time.sleep(15)
             rec = fetch_one(today_issue)
             if rec:

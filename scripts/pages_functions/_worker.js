@@ -13,6 +13,9 @@ function j(o, status){
 export default {
   async fetch(request, env){
     const url = new URL(request.url);
+    // 防跨站盗用接口：第三方站点发起的请求直接拒绝
+    const sfs = request.headers.get('sec-fetch-site');
+    if (sfs === 'cross-site') return j({error:'forbidden'}, 403);
     const ip = request.headers.get('cf-connecting-ip') || '0.0.0.0';
     if (url.pathname === '/api/ticket'){
       const t = Date.now();

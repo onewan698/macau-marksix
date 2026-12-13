@@ -2473,6 +2473,10 @@ if _src_fn.exists():
     _w = _src_fn / "_worker.js"
     if _w.exists():
         _tpl = _w.read_text(encoding="utf-8")
+        _h = _src_fn / "_headers"
+        if _h.exists():
+            import shutil as _sh
+            _sh.copyfile(_h, out / "_headers")
         (out / "_worker.js").write_text(
             _tpl.replace("__DATA_JSON__", json.dumps(_payload, ensure_ascii=True)),
             encoding="utf-8")
