@@ -453,13 +453,13 @@ document.getElementById('gapNote').innerHTML='数据断档：'+
   var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>10 号策略</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&st.misses>=st.need&&st.misses20>=st.need20);
   var pst,amt,pres;
-  if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
-  else if(_fire){ pst='买入（第 '+(p.entry+1)+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+  if(st.mode==='bet'){ pst='第 '+st.level+' 注'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else if(_fire){ pst='买入（第 '+(p.entry+1)+' 注）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
   else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
   L+='<tr class="rownow"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
      '</td><td style="color:#d9a441">待开</td><td class="muted">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
   p.log.slice().reverse().forEach(function(r){
-    var lv=r.level?('第 '+r.level+' 期'):'观察';
+    var lv=r.level?('第 '+r.level+' 注'):'观察';
     var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
       :'<span class="muted">不买</span>';
     L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
@@ -924,15 +924,15 @@ renderPlan('planB',G.planB,'20 号');
     var lad0=(p.lad&&p.lad[0])||0;
     var txt, color='#8b93a1';
     if(st.mode==='bet'){
-      txt='下注中 · 第 '+st.level+' 期 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(is10?3.7:1.35))+' 元）';
+      txt='下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(is10?3.7:1.35))+' 元）';
       color='#d9a441';
     } else if(m10>=need10 && m20>=need20){
-      txt='可以买：下一期第 '+(p.first||6)+' 期 '+lad0+' 元';
+      txt='可以买：下一期第 '+(p.first||6)+' 注 '+lad0+' 元';
       color='#d9a441';
     } else {
       txt = is10
-        ? ('观察中｜10 号连黑 '+m10+' 期（需 ≥'+need10+'）/ 20 号连黑 '+m20+' 期（需 ≥'+need20+'）→ 进场第 '+(p.first||6)+' 期 '+lad0+' 元')
-        : ('观察中｜20 号连黑 '+m20+' 期（满 '+need20+' 期进场，第 '+(p.first||6)+' 期 '+lad0+' 元）');
+        ? ('观察中｜10 号已连黑 '+m10+' 期（需 ≥'+need10+'）/ 20 号已连黑 '+m20+' 期（需 ≥'+need20+'）→ 进场第 '+(p.first||6)+' 注 '+lad0+' 元')
+        : ('观察中｜20 号已连黑 '+m20+' 期（满 '+need20+' 期进场，第 '+(p.first||6)+' 注 '+lad0+' 元）');
     }
     el.innerHTML='<span style="color:'+color+'">'+txt+'</span>';
     var card=el.closest?el.closest('.card'):null;
@@ -949,13 +949,13 @@ renderPlan('planB',G.planB,'20 号');
   var L='<table><tr><th>日期</th><th>期号</th><th>特码</th><th>20 号策略</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
   var _fire=(st.mode!=='bet'&&(st.misses20||0)>=(st.need20||0));
   var pst,amt,pres;
-  if(st.mode==='bet'){ pst='第 '+st.level+' 期'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
-  else if(_fire){ pst='买入（第 '+p.first+' 期）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+  if(st.mode==='bet'){ pst='第 '+st.level+' 注'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+  else if(_fire){ pst='买入（第 '+p.first+' 注）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
   else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
   L+='<tr class="rownow"><td class="num">'+p.next_date+'</td><td class="num">'+p.next_expect+
      '</td><td style="color:#d9a441">待开</td><td class="muted">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
   p.log.slice().reverse().forEach(function(r){
-    var lv=r.level?('第 '+r.level+' 期'):'观察';
+    var lv=r.level?('第 '+r.level+' 注'):'观察';
     var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>')
       :'<span class="muted">不买</span>';
     L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
