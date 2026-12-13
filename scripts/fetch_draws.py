@@ -20,7 +20,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from pathlib import Path
 
-API = "https://history.macaumarksix.com/history/macaujc2/expect/"
+# 多源：主站 + 同族备用域名（同数据不同 CDN），任一可用即可
+API_HOSTS = [
+    "https://history.macaumarksix.com",
+    "https://api.macaumarksix.com",
+]
+API = API_HOSTS[0] + "/history/macaujc2/expect/"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
     "Referer": "https://history.macaumarksix.com/",
@@ -31,18 +36,19 @@ TC2SC = {"龍": "龙", "馬": "马", "雞": "鸡", "豬": "猪", "蛇": "蛇", "
 COLOR_MAP = {"red": "红波", "blue": "蓝波", "green": "绿波"}
 
 
-def fetch_one(issue: str, retries: int = 2):
-    url = API + issue
+def _fetch_from(host: str, issue: str, retries: int = 1):
+    url = host + "/history/macaujc2/expect/" + issue
     for attempt in range(retries + 1):
         try:
             req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.loads(resp.read().decode("utf-8", "replace"))
             if not (data.get("result") and data.get("data")):
-                return None  # 该期不存在（404/空）
+                return None
             item = data["data"][0]
-            code = str(item.get("openCode", ""))
-            nums = [int(x) for x in code.split(",") if x.strip()]
+            if str(item.get("type", "8")) != "8":
+                return None
+            nums = [int(x) for x in str(item.get("openCode", "")).split(",") if x.strip()]
             if len(nums) != 7 or not all(1 <= n <= 49 for n in nums):
                 return None
             waves = [COLOR_MAP.get(w.strip().lower(), "?") for w in str(item.get("wave", "")).split(",")]
@@ -57,13 +63,32 @@ def fetch_one(issue: str, retries: int = 2):
                 "zodiacs": zodiacs[:6],
                 "special_zodiac": zodiacs[6] if len(zodiacs) > 6 else "?",
             }
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError,
-                http.client.HTTPException, http.client.IncompleteRead):
+        except Exception:
             if attempt < retries:
-                time.sleep(1.5 * (attempt + 1))
-                continue
-            return None
+                time.sleep(1.0)
     return None
+
+
+def fetch_one(issue: str, retries: int = 2):
+    """依次尝试多个数据源；双源都拿到时做一致性校验，不一致以多数为准并告警。"""
+    got = []
+    for host in API_HOSTS:
+        rec = _fetch_from(host, issue, retries)
+        if rec:
+            got.append((host, rec))
+        if len(got) >= 2:
+            break
+    if not got:
+        return None
+    if len(got) == 1:
+        return got[0][1]
+    a = got[0][1]; b = got[1][1]
+    if a["numbers"] == b["numbers"] and a["special"] == b["special"]:
+        return a
+    print("⚠️ 双源不一致 %s：%s=%s+%s / %s=%s+%s（以主源为准）" % (
+        issue, got[0][0].split("//")[1], a["numbers"], a["special"],
+        got[1][0].split("//")[1], b["numbers"], b["special"]), flush=True)
+    return a
 
 
 def issue_for_date(d: datetime) -> str:
@@ -219,7 +244,7 @@ def main():
     today_issue = issue_for_date(now)
     if now >= draw_time and today_issue not in merged:
         print("源站尚未发布 %s, 等待中(最多240秒)..." % today_issue, flush=True)
-        for _ in range(60):
+        for _ in range(16):
             time.sleep(15)
             rec = fetch_one(today_issue)
             if rec:

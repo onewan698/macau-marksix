@@ -24,6 +24,7 @@ from fetch_draws import gammq  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 draws = json.loads((ROOT / "data/draws_raw.json").read_text(encoding="utf-8"))
+draws.sort(key=lambda d: d["expect"])   # 防数据源倒序（fetch_draws 输出为最新在前）
 backtest = json.loads((ROOT / "analysis/backtest2.json").read_text(encoding="utf-8"))
 _real_path = ROOT / "data/real_bets.json"
 real = json.loads(_real_path.read_text(encoding="utf-8")) if _real_path.exists() else None
