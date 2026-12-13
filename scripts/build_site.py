@@ -1002,6 +1002,7 @@ try:
     _b_picks_next = sorted(_picks20(_hist_next, _nd))
     _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.6, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START, cool=8)
     _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.3, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1, since=TRACK_START, cool=5)
+    _b_stat = _b_status = _b_log = None   # 20 号方案已下线
     _last_ds = draws[-1]["openTime"][:10]
     _today_s = datetime.now().strftime("%Y-%m-%d")
     if _last_ds < _today_s:
@@ -1333,9 +1334,7 @@ guest = {
     "planZ": ({"trio": _z_trio, "nums": _z_nums, "lad": Z_LAD, "entry": Z_ENTRY,
                "mult": Z_MULT, "stat": _z_stat, "status": _z_status, "log": _z_log,
                "compare": _z_compare, "next_date": _nd_date, "next_expect": _nd_expect}),
-"planB": ({"picks": _b_picks_next, "lad": B_LAD, "entry": B_ENTRY, "entry20": 0, "mult": 1.3, "first": B_ENTRY + 1,
-               "next_date": _nd_date, "next_expect": _nd_expect,
-               "stat": _b_stat, "status": _b_status, "log": _b_log} if _b_picks_next else None),
+"planB": None,   # 20 号方案已下线
     "plan10": ({"picks": _t_picks_next, "lad": T_LAD, "entry": T_ENTRY, "entry20": T_ENTRY20, "first": 4,
                 "mult": 3.6, "stat": _t_stat, "status": _t_status, "log": _t_log,
                 "next_date": _nd_date, "next_expect": _nd_expect}
@@ -1673,7 +1672,6 @@ HTML = r"""<!DOCTYPE html>
   <nav class="anchorNav">
     <a href="#planArea" id="filterBuy">可买入方案</a>
     <a href="#card10">10 号</a>
-    <a href="#card20">20 号</a>
     <a href="#cardNum8">8 号</a>
     <a href="#cardNum5">5 号</a>
     <a href="#cardP4">三连肖</a>
@@ -1701,13 +1699,6 @@ HTML = r"""<!DOCTYPE html>
     <div class="muted">本期参考 10 号</div>
     <div class="chips" id="p10c" style="margin-top:6px"></div>
     <div id="planLedger" style="margin-top:10px"></div>
-  </div>
-
-  <div class="card" id="card20" data-plan="1" style="margin-top:14px">
-    <h2>20 号特码方案</h2>
-    <div class="muted" id="pBStatus" style="margin-top:2px"></div>
-    <div id="planB"></div>
-    <div id="planBLedger" style="margin-top:10px"></div>
   </div>
 
   </div>
@@ -2320,7 +2311,7 @@ renderPlan('planB',G.planB,'20 号');
   document.getElementById('tkTable').innerHTML=L+'</table>';
   document.getElementById('tkNote').innerHTML='统计口径：每个方案都按卡片上写的规则执行（进场门槛、阶梯注额、止损），'+
     '命中按各方案赔率折算净利；滚动更新，数据随每晚开奖自动追加。<br>'+
-    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、5 号、8 号、三连肖 ×3，共 7 个方案，全部计入本表。';
+    '<b>统计范围</b>：整站全部方案——10 号特码、5 号、8 号、三连肖 ×3，共 6 个方案，全部计入本表。';
 })();
 
 // ---- 10号 / 20号 状态提示 ----
