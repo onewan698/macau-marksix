@@ -1000,7 +1000,7 @@ try:
     _hist_next = [d for d in draws if d["openTime"][:10] < str(_nd)]
     _t_picks_next = sorted(_picks10(_hist_next, _nd))
     _b_picks_next = sorted(_picks20(_hist_next, _nd))
-    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START, cool=0)
+    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START, cool=8)
     _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1, since=TRACK_START, cool=5)
     _last_ds = draws[-1]["openTime"][:10]
     _today_s = datetime.now().strftime("%Y-%m-%d")
@@ -2179,7 +2179,7 @@ renderPlan('planB',G.planB,'20 号');
       txt='下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(is10?3.7:1.35))+' 元）';
       color='#d9a441';
     } else if(st.cool){
-      txt='冷却中：还剩 '+st.cool+' 期（20 号止损后休整）';
+      txt='冷却中：还剩 '+st.cool+' 期（'+(is10?'10':'20')+' 号止损后休整）';
       color='#d9a441';
     } else if(m10>=need10 && m20>=need20){
       txt='可以买：下一期第 '+(p.first||6)+' 注 '+lad0+' 元';
