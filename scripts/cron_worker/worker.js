@@ -22,43 +22,40 @@ function formatFromData(d) {
   const groups = {};
 
   const p10 = d.plan10;
-  if (p10 && p10.status && p10.status.mode === "bet" && p10.status.stake > 0) {
-    items.push(`10 号：特 ${n2(p10.picks || [])}  各${perNum(p10.status.stake, 10)}`);
-  }
   const pB = d.planB;
-  if (pB && pB.status && pB.status.mode === "bet" && pB.status.stake > 0) {
-    items.push(`20 号：特 ${n2(pB.picks || [])}  各${perNum(pB.status.stake, 20)}`);
-  }
-  if (Array.isArray(d.numPlans)) {
-    for (const np of d.numPlans) {
-      if (!np || !np.status || np.status.mode !== "bet" || !(np.status.stake > 0)) continue;
-      items.push(`${np.N} 号：特 ${n2(np.picks || [])}  各${perNum(np.status.stake, np.N)}`);
+  // 号码去重：先生效的方案占用号码，后面的方案只推未覆盖的号
+  let numPlansTotal = 0;
+  {
+    const seq = [];
+    if (p10 && p10.status && p10.status.mode === "bet" && p10.status.stake > 0)
+      seq.push({ picks: p10.picks || [], N: 10, stake: p10.status.stake });
+    if (pB && pB.status && pB.status.mode === "bet" && pB.status.stake > 0)
+      seq.push({ picks: pB.picks || [], N: 20, stake: pB.status.stake });
+    if (Array.isArray(d.numPlans)) {
+      d.numPlans
+        .filter((np) => np && np.status && np.status.mode === "bet" && np.status.stake > 0)
+        .sort((a, b) => a.N - b.N)
+        .forEach((np) => seq.push({ picks: np.picks || [], N: np.N, stake: np.status.stake }));
     }
-  }
-  if (d.p4 && Array.isArray(d.p4.rows)) {
-    for (const r of d.p4.rows) {
-      const st = r.status || {};
-      if (st.mode === "bet" && st.stake > 0) {
-        groups["三连肖："] = groups["三连肖："] || [];
-        groups["三连肖："].push(`${(r.trio || "").replace(/\//g, " ")}-${st.stake}`);
-      }
+    const used = new Set();
+    for (const it of seq) {
+      const left = it.picks.filter((n) => !used.has(n));
+      for (const n of it.picks) used.add(n);
+      if (!left.length) continue;
+      const per = perNum(it.stake, it.N);
+      numPlansTotal += Math.round(per * left.length);
+      items.push(`特 ${n2(left)}  各${per}`);
     }
   }
 
   let total = 0;
-  if (p10 && p10.status && p10.status.mode === "bet") total += p10.status.stake || 0;
-  if (pB && pB.status && pB.status.mode === "bet") total += pB.status.stake || 0;
   if (d.p4 && Array.isArray(d.p4.rows)) {
     for (const r of d.p4.rows) {
       const st = r.status || {};
       if (st.mode === "bet") total += st.stake || 0;
     }
   }
-  if (Array.isArray(d.numPlans)) {
-    for (const np of d.numPlans) {
-      if (np && np.status && np.status.mode === "bet") total += np.status.stake || 0;
-    }
-  }
+  total += numPlansTotal;
 
   if (total === 0) return { text: "", reason: "no-plans" };
 
@@ -113,12 +110,14 @@ export default {
     }
     if (url.searchParams.get("sim") === "1") {
       const fake = {
-        plan10: { next_expect: "2026347", next_date: "2026-12-13", picks: [11,18,19,24,25,26,27,32,33,34], status: { mode: "bet", stake: 300 } },
-        planB: { picks: [], status: { mode: "watch", stake: 0 } },
-        p4: { rows: [
-          { trio: "鼠/虎/蛇", status: { mode: "watch", stake: 0 } },
-          { trio: "鼠/蛇/狗", status: { mode: "bet", stake: 100 } },
-        ] },
+        plan10: { next_expect: "2026347", next_date: "2026-12-13",
+          picks: [11,18,19,24,25,26,27,32,33,34], status: { mode: "bet", stake: 300 } },
+        planB: { picks: [11,18,19,24,25,26,27,32,33,34,7,9,16,21,23,30,31,35,40,45],
+          status: { mode: "bet", stake: 100 } },
+        numPlans: [
+          { N: 5, picks: [25,26,27,32,33], status: { mode: "bet", stake: 200 } },
+          { N: 8, picks: [18,25,26,27,32,33,34,35], status: { mode: "bet", stake: 360 } },
+        ],
       };
       return new Response(JSON.stringify(formatFromData(fake)), { headers: { "content-type": "application/json" } });
     }
