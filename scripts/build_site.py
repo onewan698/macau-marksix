@@ -75,7 +75,7 @@ T_LAD = [150, 200, 250, 300, 400]         # 10 号，每中净赚 ≈520
 T_ENTRY = 3                               # 10 号：连黑 3 期
 T_ENTRY20 = 1                             # 20 号：连黑 1 期（同时满足）
 B_LAD = [400, 700, 1200, 2100, 3700]      # B 组 20 号，每中净赚 ≈540
-B_ENTRY = 4                               # B 组：20 号连黑 3 期
+B_ENTRY = 3                               # B 组：20 号连黑 3 期
 
 def _picks10(hist, date_):
     return set(int(x) for x in _STRAT_B(hist, date_))
@@ -86,7 +86,7 @@ def _picks20(hist, date_):
     extra = rng.sample([x for x in range(1, 50) if x not in base], 20 - len(base))
     return set(base + extra)
 
-def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, since=None):
+def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, since=None, cool=0):
     """观察期不买；10 号连黑 entry10 期且 20 号连黑 entry20 期后进场；中一次回观察；末档未中止损。"""
     bank = 0.0
     lvl = None
@@ -98,6 +98,7 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
     peak = dd = 0.0
     eq = []
     log = []
+    cool_left = 0
     for i in range(start, len(draws)):
         d = datetime.strptime(draws[i]["openTime"][:10], "%Y-%m-%d").date()
         pk10 = _picks10(draws[:i], d)
@@ -105,7 +106,9 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
         sp = draws[i]["special"]
         h10 = sp in pk10
         h20 = sp in pk20
-        if lvl is None and p10 >= entry10 and p20 >= entry20:
+        if cool_left > 0:
+            cool_left -= 1
+        if lvl is None and cool_left == 0 and p10 >= entry10 and p20 >= entry20:
             lvl = 0
             entries += 1
             if since and str(d) >= since:
@@ -130,6 +133,7 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
                 if lvl >= len(lad):
                     stops += 1
                     lvl = None
+                    cool_left = cool
             if since and str(d) >= since:
                 s_bets += 1
                 s_pnl += pnl
@@ -137,7 +141,7 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
                     s_hits += 1
         s10 = 0 if h10 else s10 + 1
         s20 = 0 if h20 else s20 + 1
-        _fire = (lv_disp is None and s10 >= entry10 and s20 >= entry20)
+        _fire = (lv_disp is None and cool_left == 0 and s10 >= entry10 and s20 >= entry20)
         p10, p20 = s10, s20
         mx = max(mx, s10)
         eq.append(bank)
@@ -166,13 +170,13 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
             nxt = "观察中：%s（进场第 %d 期 %d 元）" % ("、".join(parts), first_level, lad[0])
         status = {"mode": "watch", "misses": s10, "need": entry10,
                   "misses20": s20, "need20": entry20, "level": None,
-                  "stake": 0, "cycle_loss": 0, "next_action": nxt}
+                  "stake": 0, "cycle_loss": 0, "cool": cool_left, "next_action": nxt}
     else:
         nxt = ("下一期第 %d 期 %d 元" % (lvl + first_level, lad[lvl]) if lvl + 1 < len(lad)
                else "第 %d 期仍未中即止损回观察" % (lvl + first_level))
         status = {"mode": "bet", "misses": s10, "need": entry10,
                   "misses20": s20, "need20": entry20, "level": lvl + first_level,
-                  "stake": lad[lvl], "cycle_loss": sum(lad[:lvl]), "next_action": nxt}
+                  "stake": lad[lvl], "cycle_loss": sum(lad[:lvl]), "cool": cool_left, "next_action": nxt}
     return stat, status, log[-20:]
 
 # ---- 三肖方案（三肖中特：当年肖三连 13 个号，每中约 +500）----
@@ -996,8 +1000,8 @@ try:
     _hist_next = [d for d in draws if d["openTime"][:10] < str(_nd)]
     _t_picks_next = sorted(_picks10(_hist_next, _nd))
     _b_picks_next = sorted(_picks20(_hist_next, _nd))
-    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START)
-    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1, since=TRACK_START)
+    _t_stat, _t_status, _t_log = _sim_plan(T_LAD, 3.7, T_ENTRY, T_ENTRY20, bet="10", first_level=4, since=TRACK_START, cool=0)
+    _b_stat, _b_status, _b_log = _sim_plan(B_LAD, 1.35, 0, B_ENTRY, bet="20", first_level=B_ENTRY + 1, since=TRACK_START, cool=5)
     _last_ds = draws[-1]["openTime"][:10]
     _today_s = datetime.now().strftime("%Y-%m-%d")
     if _last_ds < _today_s:
@@ -2173,6 +2177,9 @@ renderPlan('planB',G.planB,'20 号');
     var txt, color='#8b93a1';
     if(st.mode==='bet'){
       txt='下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(is10?3.7:1.35))+' 元）';
+      color='#d9a441';
+    } else if(st.cool){
+      txt='冷却中：还剩 '+st.cool+' 期（20 号止损后休整）';
       color='#d9a441';
     } else if(m10>=need10 && m20>=need20){
       txt='可以买：下一期第 '+(p.first||6)+' 注 '+lad0+' 元';

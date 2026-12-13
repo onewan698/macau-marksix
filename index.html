@@ -926,6 +926,9 @@ renderPlan('planB',G.planB,'20 号');
     if(st.mode==='bet'){
       txt='下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(is10?3.7:1.35))+' 元）';
       color='#d9a441';
+    } else if(st.cool){
+      txt='冷却中：还剩 '+st.cool+' 期（20 号止损后休整）';
+      color='#d9a441';
     } else if(m10>=need10 && m20>=need20){
       txt='可以买：下一期第 '+(p.first||6)+' 注 '+lad0+' 元';
       color='#d9a441';
