@@ -751,7 +751,8 @@ P4_CAP = 80
 P4_BASE = 20
 P4_STEP = 5
 P4_ODDS = 30
-_P4X = [("鼠", "虎", "蛇", "猪"), ("鼠", "兔", "蛇", "狗"), ("鼠", "虎", "蛇", "羊")]
+_P4X = [("鼠", "虎", "蛇", "猪"), ("鼠", "兔", "蛇", "狗")]
+_P4X_ENTRY = {("鼠", "虎", "蛇", "猪"): 30, ("鼠", "兔", "蛇", "狗"): 40}
 _p4x = None
 try:
     _yi6 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
@@ -797,6 +798,7 @@ try:
 
     _rows6 = []
     for _t6 in _P4X:
+        _en6 = _P4X_ENTRY[tuple(_t6)]
         _set6 = set(_t6)
         _hits6 = [_set6 <= z for z in _zs6]
         _cur6 = 0
@@ -809,11 +811,11 @@ try:
         _log6 = []
         for _i in range(len(_zs6)):
             _h = _hits6[_i]
-            if _lvl is None and _prev >= P4_ENTRY:
+            if _lvl is None and _prev >= _en6:
                 _lvl = 0
             _st = _stake4(_lvl) if _lvl is not None else 0
             _pnl = (P4_ODDS * _st) if (_lvl is not None and _h) else (-_st if _lvl is not None else 0)
-            _fire = (_lvl is None and _prev >= P4_ENTRY)
+            _fire = (_lvl is None and _prev >= _en6)
             _log6.append({"d": _d6[_i], "e": _ex6[_i], "s": _sp6[_i], "hit": _h,
                           "lv": (_lvl + 1) if _lvl is not None else None,
                           "stake": _st, "pnl": _pnl, "fire": _fire})
@@ -828,7 +830,7 @@ try:
         _rows6.append({"trio": "/".join(_t6),
                        "nums": [x for x in range(1, 50)
                                 if ORD[(_yi6 - (x - 1)) % 12] in _set6],
-                       "cur": _cur6, "log": _log6[-20:], "stat": _sim4(_t6, P4_ENTRY)})
+                       "cur": _cur6, "entry": _en6, "log": _log6[-20:], "stat": _sim4(_t6, _en6)})
     _p4x = {"entry": P4_ENTRY, "cap": P4_CAP, "base": P4_BASE, "step": P4_STEP,
             "odds": P4_ODDS, "rows": _rows6}
 except Exception:
@@ -839,7 +841,7 @@ P3F_ENTRY = 10
 P3F_BASE = 20
 P3F_STEP = 20
 P3F_ODDS = 10
-_P3F = [(("鼠", "虎", "蛇", "鸡"), 15), (("鼠", "虎", "蛇", "猴"), 10), (("牛", "蛇", "马", "羊"), 10)]
+_P3F = []
 _p3f = None
 try:
     _yi7 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
@@ -1525,7 +1527,6 @@ HTML = r"""<!DOCTYPE html>
     <a href="#cardP4">三连肖</a>
     <a href="#cardZ4">三肖中特</a>
     <a href="#cardP4X">四连肖</a>
-    <a href="#cardP3F">复式三肖</a>
     <a href="#cardTrack">整站跟踪</a>
   </nav>
 
@@ -2020,7 +2021,7 @@ renderPlan('planB',G.planB,'20 号');
   z.rows.forEach(function(r,idx){
     var last = r.log.length ? r.log[r.log.length-1] : null;
     var betting = !!(last && last.lv && !last.hit);
-    var fire = r.cur >= z.entry;
+    var fire = r.cur >= (r.entry||z.entry);
     var nextStake = betting ? (z.base + z.step * last.lv) : z.base;
     var has = (betting || fire) ? 1 : 0;
     var nowTxt;
