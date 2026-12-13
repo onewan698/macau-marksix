@@ -809,12 +809,22 @@ try:
         _lvl = None
         _prev = 0
         _log6 = []
+        _s_ent6 = _s_bets6 = _s_hits6 = 0
+        _s_pnl6 = 0.0
         for _i in range(len(_zs6)):
             _h = _hits6[_i]
+            _in_since6 = _d6[_i] >= TRACK_START
             if _lvl is None and _prev >= _en6:
                 _lvl = 0
+                if _in_since6:
+                    _s_ent6 += 1
             _st = _stake4(_lvl) if _lvl is not None else 0
             _pnl = (P4_ODDS * _st) if (_lvl is not None and _h) else (-_st if _lvl is not None else 0)
+            if _lvl is not None and _in_since6:
+                _s_bets6 += 1
+                _s_pnl6 += _pnl
+                if _h:
+                    _s_hits6 += 1
             _fire = (_lvl is None and _prev >= _en6)
             _log6.append({"d": _d6[_i], "e": _ex6[_i], "s": _sp6[_i], "hit": _h,
                           "lv": (_lvl + 1) if _lvl is not None else None,
@@ -830,7 +840,8 @@ try:
         _rows6.append({"trio": "/".join(_t6),
                        "nums": [x for x in range(1, 50)
                                 if ORD[(_yi6 - (x - 1)) % 12] in _set6],
-                       "cur": _cur6, "entry": _en6, "log": _log6[-20:], "stat": _sim4(_t6, _en6)})
+                       "cur": _cur6, "entry": _en6, "log": _log6[-20:], "stat": _sim4(_t6, _en6),
+                       "since": {"entries": _s_ent6, "bets": _s_bets6, "hits": _s_hits6, "pnl": round(_s_pnl6)}})
     _p4x = {"entry": P4_ENTRY, "cap": P4_CAP, "base": P4_BASE, "step": P4_STEP,
             "odds": P4_ODDS, "rows": _rows6}
 except Exception:
@@ -1074,6 +1085,9 @@ if _p4:
 if _z4:
     for _r in _z4["rows"]:
         _tk("三肖中特 " + _r["trio"], _r.get("since"))
+if _p4x:
+    for _r in _p4x["rows"]:
+        _tk("四连肖 " + _r["trio"], _r.get("since"))
 _track = {"start": TRACK_START, "rows": _track_rows,
           "total": {"entries": sum(r["entries"] for r in _track_rows),
                     "bets": sum(r["bets"] for r in _track_rows),
@@ -2127,8 +2141,7 @@ renderPlan('planB',G.planB,'20 号');
   document.getElementById('tkTable').innerHTML=L+'</table>';
   document.getElementById('tkNote').innerHTML='统计口径：每个方案都按卡片上写的规则执行（进场门槛、阶梯注额、止损），'+
     '命中按各方案赔率折算净利；滚动更新，数据随每晚开奖自动追加。<br>'+
-    '<b>统计范围</b>：10 号特码、20 号特码、三连肖 ×4、三肖中特 ×4（共 10 个方案）；'+
-    '<b>四连肖 3 组、复式三肖 3 组不计入本表</b>。';
+    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、三连肖 ×3、三肖中特 ×3、四连肖 ×2，共 10 个方案，全部计入本表。';
 })();
 
 // ---- 10号 / 20号 状态提示 ----
