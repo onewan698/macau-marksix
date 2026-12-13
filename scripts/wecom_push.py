@@ -103,7 +103,11 @@ def main():
         content = "六合彩提醒 测试 ✅\n推送通道已打通 · %s\n%s" % (
             datetime.now().strftime("%Y-%m-%d %H:%M"), SITE)
     else:
-        content = build_content(load_plan())
+        plan = load_plan()
+        if not plan or not plan.get("items"):
+            print("今日无可买入方案，跳过推送")
+            return
+        content = build_content(plan)
 
     if "--dry" in sys.argv:
         print(content)
