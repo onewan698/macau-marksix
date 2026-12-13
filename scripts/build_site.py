@@ -604,13 +604,15 @@ except Exception:
     _zl3 = None
 
 # ---- 三连肖命中率前 4 组合（4 张卡数据）----
-_P4_TRIOS = [("鼠", "虎", "蛇"), ("虎", "蛇", "猴"), ("鼠", "蛇", "狗"), ("蛇", "马", "狗")]
+_P4_TRIOS = [("鼠", "虎", "蛇"), ("鼠", "蛇", "狗"), ("蛇", "马", "狗")]
+_P4_ENTRY = {("鼠", "虎", "蛇"): 40, ("鼠", "蛇", "狗"): 30, ("蛇", "马", "狗"): 30}
 _p4 = None
 try:
     _yi4 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
     _zs4 = [set(d["zodiacs"]) | {d["special_zodiac"]} for d in draws[30:]]
     _p4rows = []
     for _t4 in _P4_TRIOS:
+        _en4 = _P4_ENTRY[tuple(_t4)]
         _set4 = set(_t4)
         _h4 = [_set4 <= z for z in _zs4]
         _cur4 = 0
@@ -624,7 +626,7 @@ try:
         _s_ent = _s_bets = _s_hits = 0
         _s_pnl = 0.0
         for _i4, _x in enumerate(_h4):
-            _ent = _lvl is None and _prev >= 30
+            _ent = _lvl is None and _prev >= _en4
             _in_since = _d4_date = draws[30 + _i4]["openTime"][:10] >= TRACK_START
             if _ent:
                 _lvl = 0
@@ -633,7 +635,7 @@ try:
             _lv_disp = None
             _st = 0
             if _lvl is not None:
-                _lv_disp = _lvl + 31
+                _lv_disp = _lvl + _en4 + 1
                 _st = [50, 60, 70, 80, 90][_lvl]
                 if _x:
                     _lvl = None
@@ -650,22 +652,22 @@ try:
             _d4 = draws[30 + _i4]
             _log4.append({"d": _d4["openTime"][:10], "e": _d4["expect"], "s": _d4["special"],
                           "hit": _x, "level": _lv_disp, "stake": _st,
-                          "fire": (_lv_disp is None and _prev >= 30)})
+                          "fire": (_lv_disp is None and _prev >= _en4)})
         if _lvl is None:
-            _need4 = max(0, 30 - _cur4)
-            _nxt4 = ("可以买：下一期第 31 期 50 元" if _need4 == 0
-                     else "观察中：还差 %d 期（进场第 31 期 50 元）" % _need4)
-            _st4 = {"mode": "watch", "misses": _cur4, "need": 30, "level": None,
+            _need4 = max(0, _en4 - _cur4)
+            _nxt4 = ("可以买：下一期第 %d 期 50 元" % (_en4 + 1) if _need4 == 0
+                     else "观察中：还差 %d 期（进场第 %d 期 50 元）" % (_need4, _en4 + 1))
+            _st4 = {"mode": "watch", "misses": _cur4, "need": _en4, "level": None,
                     "stake": 0, "next_action": _nxt4}
         else:
-            _st4 = {"mode": "bet", "misses": 0, "need": 30, "level": _lvl + 31,
+            _st4 = {"mode": "bet", "misses": 0, "need": _en4, "level": _lvl + _en4 + 1,
                     "stake": [50, 60, 70, 80, 90][_lvl],
                     "cycle_loss": sum([50, 60, 70, 80, 90][:_lvl]),
-                    "next_action": "下一期第 %d 期 %d 元" % (_lvl + 31, [50, 60, 70, 80, 90][_lvl]) if _lvl < 4 else "第 5 期未中止损"}
+                    "next_action": "下一期第 %d 期 %d 元" % (_lvl + _en4 + 1, [50, 60, 70, 80, 90][_lvl]) if _lvl < 4 else "第 5 期未中止损"}
         _p4rows.append({"trio": "/".join(_t4),
                         "nums": [x for x in range(1, 50)
                                  if ORD[(_yi4 - (x - 1)) % 12] in _set4],
-                        "cur": _cur4, "status": _st4, "log": _log4[-20:],
+                        "cur": _cur4, "entry": _en4, "status": _st4, "log": _log4[-20:],
                         "since": {"entries": _s_ent, "bets": _s_bets, "hits": _s_hits, "pnl": round(_s_pnl)}})
     _p4 = {"rows": _p4rows, "entry": 30, "lad": [50, 60, 70, 80, 90]}
 except Exception:
@@ -1925,7 +1927,7 @@ function renderPlan(elId,p,label){
     var fire=(st.mode!=='bet'&&st.misses>=st.need);
     var nowTxt;
     if(st.mode==='bet'){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期 '+st.stake+' 元</b>'; }
-    else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 31 期 '+z.lad[0]+' 元</b>'; }
+    else if(fire){ nowTxt='<b style="color:#d9a441">'+(st.next_action||'可以买')+'</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 30 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4"':'')+' data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
 

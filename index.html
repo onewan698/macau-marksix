@@ -713,7 +713,7 @@ function renderPlan(elId,p,label){
     var fire=(st.mode!=='bet'&&st.misses>=st.need);
     var nowTxt;
     if(st.mode==='bet'){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 期 '+st.stake+' 元</b>'; }
-    else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 31 期 '+z.lad[0]+' 元</b>'; }
+    else if(fire){ nowTxt='<b style="color:#d9a441">'+(st.next_action||'可以买')+'</b>'; }
     else { nowTxt='观察中｜已连黑 <b>'+st.misses+'</b> 期（满 30 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(idx===0?' id="cardP4"':'')+' data-has="'+((st.mode==='bet'||fire)?1:0)+'" style="margin-top:14px"><h2>三连肖方案（'+r.trio+'）</h2>'+
 
