@@ -23,28 +23,37 @@ function formatFromData(d) {
 
   const p10 = d.plan10;
   const pB = d.planB;
-  // 号码去重：先生效的方案占用号码，后面的方案只推未覆盖的号
+  // 每个号码的合计单号金额 = 所有包含该号的方案单号金额之和
+  const perNumber = new Map();
+  {
+    const add = (picks, N, stake) => {
+      const per = stake / N;
+      for (const n of picks) perNumber.set(n, (perNumber.get(n) || 0) + per);
+    };
+    if (p10 && p10.status && p10.status.mode === "bet" && p10.status.stake > 0)
+      add(p10.picks || [], 10, p10.status.stake);
+    if (pB && pB.status && pB.status.mode === "bet" && pB.status.stake > 0)
+      add(pB.picks || [], 20, pB.status.stake);
+    if (Array.isArray(d.numPlans)) {
+      for (const np of d.numPlans) {
+        if (np && np.status && np.status.mode === "bet" && np.status.stake > 0)
+          add(np.picks || [], np.N, np.status.stake);
+      }
+    }
+  }
   let numPlansTotal = 0;
   {
-    const seq = [];
-    if (p10 && p10.status && p10.status.mode === "bet" && p10.status.stake > 0)
-      seq.push({ picks: p10.picks || [], N: 10, stake: p10.status.stake });
-    if (pB && pB.status && pB.status.mode === "bet" && pB.status.stake > 0)
-      seq.push({ picks: pB.picks || [], N: 20, stake: pB.status.stake });
-    if (Array.isArray(d.numPlans)) {
-      d.numPlans
-        .filter((np) => np && np.status && np.status.mode === "bet" && np.status.stake > 0)
-        .sort((a, b) => a.N - b.N)
-        .forEach((np) => seq.push({ picks: np.picks || [], N: np.N, stake: np.status.stake }));
+    const byAmount = new Map();
+    for (const [n, amt] of perNumber) {
+      const key = Math.round(amt * 10) / 10;
+      if (!byAmount.has(key)) byAmount.set(key, []);
+      byAmount.get(key).push(n);
     }
-    const used = new Set();
-    for (const it of seq) {
-      const left = it.picks.filter((n) => !used.has(n));
-      for (const n of it.picks) used.add(n);
-      if (!left.length) continue;
-      const per = perNum(it.stake, it.N);
-      numPlansTotal += Math.round(per * left.length);
-      items.push(`特 ${n2(left)}  各${per}`);
+    const groups = [...byAmount.entries()].sort((a, b) => b[0] - a[0]);
+    for (const [amt, nums] of groups) {
+      nums.sort((a, b) => a - b);
+      numPlansTotal += Math.round(amt * nums.length);
+      items.push(`特 ${n2(nums)}  各${amt}`);
     }
   }
 
@@ -59,7 +68,7 @@ function formatFromData(d) {
 
   if (total === 0) return { text: "", reason: "no-plans" };
 
-  const lines = [`${exp} 期 · ${date}`, ""];
+  const lines = [`${exp} 期 · ${date}`];
   lines.push(...items);
   if (items.length) lines.push("");
   for (const [title, rows] of Object.entries(groups)) {
