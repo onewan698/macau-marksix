@@ -69,6 +69,48 @@ def _fetch_from(host: str, issue: str, retries: int = 1):
     return None
 
 
+def fetch_year(host: str, year: str):
+    """拉取某一年全部开奖（不同接口路径，用于交叉核验最新几期）。"""
+    url = host + "/history/macaujc2/y/" + str(year)
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        if not (data.get("result") and data.get("data")):
+            return {}
+        out = {}
+        for item in data["data"]:
+            if str(item.get("type", "8")) != "8":
+                continue
+            nums = [int(x) for x in str(item.get("openCode", "")).split(",") if x.strip()]
+            if len(nums) == 7:
+                out[str(item["expect"])] = nums
+        return out
+    except Exception:
+        return {}
+
+
+def verify_recent(records, n=3):
+    """用年度列表接口复核最近几期，返回不一致清单。"""
+    bad = []
+    for rec in records[:n]:
+        exp = rec["expect"]
+        year = exp[:4]
+        want = rec["numbers"] + [rec["special"]]
+        ok = False
+        for host in API_HOSTS:
+            m = fetch_year(host, year)
+            got = m.get(exp)
+            if got and got == want:
+                ok = True
+                break
+            if got and got != want:
+                print("⚠️ 年度接口不一致 %s：年度=%s / 单期=%s" % (exp, got, want), flush=True)
+        if not ok:
+            bad.append(exp)
+    return bad
+
+
 def fetch_one(issue: str, retries: int = 2):
     """依次尝试多个数据源；双源都拿到时做一致性校验，不一致以多数为准并告警。"""
     got = []
@@ -252,10 +294,15 @@ def main():
                 print("已获取: %s 特码=%d" % (rec["expect"], rec["special"]), flush=True)
                 break
     # 校验最近 3 期：重抓覆盖，防止源站短暂异常/串期
+    _recent = []
     for _off in range(3):
         _rec = fetch_one(issue_for_date(now - timedelta(days=_off)))
         if _rec:
             merged[_rec["expect"]] = _rec
+            _recent.append(_rec)
+    _bad = verify_recent(_recent) if _recent else []
+    if _bad:
+        print("⚠️ 最近几期未能通过年度接口核验：", ",".join(_bad), flush=True)
     draws = sorted(merged.values(), key=lambda d: d["expect"], reverse=True)
     out.mkdir(parents=True, exist_ok=True)
     (out / "draws_raw.json").write_text(json.dumps(draws, ensure_ascii=False, indent=1), encoding="utf-8")
