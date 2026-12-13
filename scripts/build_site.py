@@ -48,7 +48,13 @@ if not key_path.exists():
 KEY = key_path.read_text(encoding="utf-8").strip()
 HASHES = [hashlib.sha256(c.encode()).hexdigest() for c in codes]
 
-draws = sorted(draws, key=lambda d: d["expect"])
+_dd = {}
+for _x in draws:
+    _k = _x["expect"]
+    _prev = _dd.get(_k)
+    if _prev is None or ((_x.get("zodiacs") and _x.get("colors")) and not (_prev.get("zodiacs") and _prev.get("colors"))):
+        _dd[_k] = _x
+draws = sorted(_dd.values(), key=lambda d: d["expect"])
 n = len(draws)
 
 _watchlog = []
@@ -666,13 +672,15 @@ except Exception:
     _p4 = None
 
 # ---- 三肖中特命中率前 4 组合 ----
-_Z4_TRIOS = [("虎", "龙", "羊"), ("虎", "蛇", "羊"), ("虎", "龙", "蛇"), ("鼠", "虎", "羊")]
+_Z4_TRIOS = [("虎", "龙", "羊"), ("虎", "蛇", "羊"), ("虎", "龙", "蛇")]
+_Z4_ENTRY = {("虎", "龙", "羊"): 4, ("虎", "蛇", "羊"): 6, ("虎", "龙", "蛇"): 3}
 _z4 = None
 try:
     _yi5 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
     _sz5 = [d["special_zodiac"] for d in draws[30:]]
     _z4rows = []
     for _t5 in _Z4_TRIOS:
+        _en5 = _Z4_ENTRY[tuple(_t5)]
         _set5 = set(_t5)
         _h5 = [z in _set5 for z in _sz5]
         _cov5 = sum(5 if ZIDX[z] == _yi5 else 4 for z in _t5)
@@ -698,14 +706,14 @@ try:
         _s_pnl5 = 0.0
         for _i5, _x in enumerate(_h5):
             _in_since5 = draws[30 + _i5]["openTime"][:10] >= TRACK_START
-            if _lvl is None and _prev >= 4:
+            if _lvl is None and _prev >= _en5:
                 _lvl = 0
                 if _in_since5:
                     _s_ent5 += 1
             _lv = None
             _st5 = 0
             if _lvl is not None:
-                _lv = _lvl + 5
+                _lv = _lvl + _en5 + 1
                 _st5 = _lad5[_lvl]
                 if _x:
                     _lvl = None
@@ -723,13 +731,13 @@ try:
             _log5.append({"d": _d5["openTime"][:10], "e": _d5["expect"], "s": _d5["special"],
                           "hit": _x, "level": _lv, "stake": _st5,
                           "pnl": (round(_st5 * (47.0 / _cov5 - 1)) if (_lv and _x) else -_st5),
-                          "fire": (_lv is None and _prev >= 4)})
+                          "fire": (_lv is None and _prev >= _en5)})
         _z4rows.append({"trio": "/".join(_t5), "cov": _cov5, "lad": _lad5, "per": _per5,
                         "stop": sum(_lad5),
                         "rate": round(100.0 * sum(_h5) / len(_h5), 2),
                         "be": round(100.0 * _cov5 / 47, 2),
                         "nums": [x for x in range(1, 50) if ORD[(_yi5 - (x - 1)) % 12] in _set5],
-                        "cur": _cur5, "log": _log5[-20:],
+                        "cur": _cur5, "entry": _en5, "log": _log5[-20:],
                         "since": {"entries": _s_ent5, "bets": _s_bets5, "hits": _s_hits5, "pnl": round(_s_pnl5)}})
     _z4 = {"rows": _z4rows, "entry": 4}
 except Exception:
@@ -1956,7 +1964,7 @@ function renderPlan(elId,p,label){
   z.rows.forEach(function(r){
     var last=r.log[r.log.length-1];
     var fire=last.fire, betting=last.level;
-    var firstLv=z.entry+1;
+    var firstLv=(r.entry||z.entry)+1;
     var nextLv=betting?last.level+1:0;
     var nextIdx=betting?nextLv-firstLv:-1;
     var nextStake=betting?((nextIdx>=0&&nextIdx<r.lad.length)?r.lad[nextIdx]:0):0;
@@ -1964,8 +1972,8 @@ function renderPlan(elId,p,label){
     if(stopped){ betting=0; }
     var nowTxt;
     if(betting){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+nextLv+' 期 '+nextStake+' 元</b>'; }
-    else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(z.entry+1)+' 期 '+r.lad[0]+' 元</b>'; }
-    else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+z.entry+' 期进场）'; }
+    else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+((r.entry||z.entry)+1)+' 期 '+r.lad[0]+' 元</b>'; }
+    else { nowTxt='观察中｜已连黑 <b>'+r.cur+'</b> 期（满 '+(r.entry||z.entry)+' 期进场）'; }
     html+='<div class="card reveal" data-plan="1"'+(r===z.rows[0]?' id="cardZ4"':'')+' data-has="'+((betting||fire)?1:0)+'" style="margin-top:14px"><h2>三肖中特方案（'+r.trio.replace(/\//g,' / ')+'）</h2>'+
 
       '<div class="muted">'+nowTxt+'</div>'+
@@ -1974,7 +1982,7 @@ function renderPlan(elId,p,label){
     var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>三肖</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
     var pst,amt,pres;
     if(betting){ pst='第 '+nextLv+' 期'; amt=nextStake; pres='<span style="color:#d9a441">待开奖</span>'; }
-    else if(fire){ pst='买入（第 '+(z.entry+1)+' 期）'; amt=r.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else if(fire){ pst='买入（第 '+((r.entry||z.entry)+1)+' 期）'; amt=r.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
     else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
     L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
        '</td><td style="color:#d9a441">待开</td><td>'+r.trio.replace(/\//g,'/')+'</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
