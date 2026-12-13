@@ -1090,6 +1090,107 @@ def draw_pack(d):
             "s": d["special"], "sc": d["special_color"], "sz": d["special_zodiac"],
             "c": d["colors"], "z": d["zodiacs"]}
 
+# ---- 号码数方案（5 号 / 8 号，五行选号 + 日期轮转取 N）----
+def _wux10(hist, d):
+    return sorted(int(x) for x in _picks10(hist, d))
+
+def _subsetN(nums, n, d):
+    base = sorted(nums)[:10]
+    off = d.toordinal() % 10
+    out = []
+    i = 0
+    while len(out) < n:
+        x = base[(off + i) % 10]
+        if x not in out:
+            out.append(x)
+        i += 1
+    return sorted(out)
+
+def _sim_num(N, lad, entry, cool):
+    lvl = None
+    prev = 0
+    bank = 0.0
+    peak = dd = 0.0
+    cool_left = 0
+    bets = hits = stops = ent = 0
+    s_bets = s_hits = s_ent = 0
+    s_pnl = 0.0
+    log = []
+    for i in range(30, len(draws)):
+        d = datetime.strptime(draws[i]["openTime"][:10], "%Y-%m-%d").date()
+        pk = _subsetN(_wux10(draws[:i], d), N, d)
+        sp = draws[i]["special"]
+        hit = sp in pk
+        _in = draws[i]["openTime"][:10] >= TRACK_START
+        if cool_left > 0:
+            cool_left -= 1
+        if lvl is None and cool_left == 0 and prev >= entry:
+            lvl = 0
+            ent += 1
+            if _in:
+                s_ent += 1
+        pnl = 0.0
+        stake = 0
+        lv = None
+        if lvl is not None:
+            stake = lad[lvl]
+            lv = lvl + entry + 1
+            bets += 1
+            if hit:
+                pnl = round(stake * (47.0 / N - 1))
+                hits += 1
+                lvl = None
+            else:
+                pnl = -stake
+                lvl += 1
+                if lvl >= 5:
+                    stops += 1
+                    lvl = None
+                    cool_left = cool
+            if _in:
+                s_bets += 1
+                s_pnl += pnl
+                if hit:
+                    s_hits += 1
+        prev = 0 if hit else prev + 1
+        bank += pnl
+        peak = max(peak, bank)
+        dd = max(dd, peak - bank)
+        log.append({"d": draws[i]["openTime"][:10], "e": draws[i]["expect"], "s": sp,
+                    "hit": hit, "level": lv, "stake": stake, "pnl": pnl,
+                    "fire": (lv is None and cool_left == 0 and prev >= entry)})
+    _nd_d = datetime.strptime(_nd_date, "%Y-%m-%d").date()
+    picks_next = _subsetN(_wux10(draws, _nd_d), N, _nd_d)
+    stat = {"bets": bets, "entries": ent, "hits": hits, "stops": stops,
+            "rate": round(hits / bets * 100, 1) if bets else 0,
+            "profit": round(bank), "drawdown": round(dd),
+            "since": {"entries": s_ent, "bets": s_bets, "hits": s_hits, "pnl": round(s_pnl)}}
+    if lvl is None:
+        need = max(0, entry - prev)
+        if cool_left > 0:
+            nxt = "冷却中：还剩 %d 期" % cool_left
+        elif need == 0:
+            nxt = "可以买：下一期第 %d 注 %d 元" % (entry + 1, lad[0])
+        else:
+            nxt = "观察中：还差 %d 期（进场第 %d 注 %d 元）" % (need, entry + 1, lad[0])
+        status = {"mode": "watch", "misses": prev, "need": entry, "level": None,
+                  "stake": 0, "cool": cool_left, "next_action": nxt}
+    else:
+        nxt = "下一期第 %d 注 %d 元" % (lvl + entry + 1, lad[lvl]) if lvl < 4 else "第 5 注未中止损"
+        status = {"mode": "bet", "misses": 0, "need": entry, "level": lvl + entry + 1,
+                  "stake": lad[lvl], "cool": 0, "next_action": nxt}
+    return {"N": N, "lad": lad, "entry": entry, "cool": cool,
+            "picks": picks_next, "stat": stat, "status": status, "log": log[-20:]}
+
+_p5 = _p8 = None
+try:
+    _p5 = _sim_num(5, [50, 75, 100, 125, 150], 6, 5)
+    _p5["name"] = "5 号特码方案"
+    _p8 = _sim_num(8, [300, 450, 600, 750, 900], 5, 3)
+    _p8["name"] = "8 号特码方案"
+except Exception as _e:
+    print("号码数方案生成失败:", _e)
+
 _track_rows = []
 def _tk(name, sc):
     if not sc:
@@ -1110,6 +1211,9 @@ if _z4:
 if _p4x:
     for _r in _p4x["rows"]:
         _tk("四连肖 " + _r["trio"], _r.get("since"))
+for _np in (_p5, _p8):
+    if _np:
+        _tk(_np["name"], _np["stat"].get("since"))
 _track = {"start": TRACK_START, "rows": _track_rows,
           "total": {"entries": sum(r["entries"] for r in _track_rows),
                     "bets": sum(r["bets"] for r in _track_rows),
@@ -1142,6 +1246,15 @@ try:
         if _s.get("mode") == "bet":
             _add("三连肖 %s" % _r["trio"], _s.get("level"), _s.get("stake"),
                  "三肖全中 · 号码 %d 个" % len(_r.get("nums", [])), _r.get("nums"))
+    # 5 号 / 8 号
+    for _np in (_p5, _p8):
+        if not _np:
+            continue
+        _st = _np.get("status") or {}
+        if _st.get("mode") == "bet":
+            _add(_np["name"], _st.get("level"), _st.get("stake"),
+                 "%d 个号 · 每号 %s 元" % (_np["N"], round(_st["stake"] / _np["N"], 1)),
+                 _np.get("picks"))
     # 三肖中特（下一期 = 已下注档位 +1）
     if _z4:
         for _r in _z4.get("rows", []):
@@ -1209,6 +1322,7 @@ guest = {
     "p4x": _p4x,
     "p3f": _p3f,
     "heat": _heat,
+    "numPlans": [_p5, _p8],
     "z4": _z4,
     "sz": _sz,
     "planP": ({"trio": P_TRIO,
@@ -1560,6 +1674,8 @@ HTML = r"""<!DOCTYPE html>
     <a href="#planArea" id="filterBuy">可买入方案</a>
     <a href="#card10">10 号</a>
     <a href="#card20">20 号</a>
+    <a href="#cardNum8">8 号</a>
+    <a href="#cardNum5">5 号</a>
     <a href="#cardP4">三连肖</a>
     <a href="#cardTrack">整站跟踪</a>
   </nav>
@@ -2140,6 +2256,47 @@ renderPlan('planB',G.planB,'20 号');
   else { wrap.innerHTML += html; }
 })();
 
+
+// ---- 5 号 / 8 号方案卡 ----
+(function(){
+  var list=G.numPlans||[]; if(!list.length) return;
+  var wrap=document.getElementById('planArea'); if(!wrap) return;
+  var html='';
+  list.forEach(function(p){
+    if(!p) return;
+    var st=p.status||{};
+    var bet=(st.mode==='bet');
+    var fire=(!bet && !st.cool && (st.misses||0)>=(st.need||0));
+    var nowTxt;
+    if(bet){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(47/p.N-1))+' 元）</b>'; }
+    else if(st.cool){ nowTxt='<b style="color:#d9a441">冷却中：还剩 '+st.cool+' 期</b>（止损后休整）'; }
+    else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(p.entry+1)+' 注 '+p.lad[0]+' 元</b>'; }
+    else { nowTxt='观察中｜已连黑 <b>'+(st.misses||0)+'</b> 期（满 '+p.entry+' 期进场）'; }
+    html+='<div class="card reveal" data-plan="1" id="cardNum'+p.N+'" data-has="'+((bet||fire)?1:0)+'" style="margin-top:14px">'+
+      '<h2>'+p.name+'</h2>'+
+      '<div class="muted">'+nowTxt+'</div>'+
+      '<div class="muted" style="margin-top:8px">本期参考 '+p.N+' 号（日干五行选号）</div>'+
+      '<div class="chips" style="margin-top:6px">'+(p.picks||[]).map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+    var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>'+p.N+' 号策略</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
+    var pst,amt,pres;
+    if(bet){ pst='第 '+st.level+' 注'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else if(fire){ pst='买入（第 '+(p.entry+1)+' 注）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+    L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+       '</td><td style="color:#d9a441">待开</td><td class="muted">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+    (p.log||[]).slice().reverse().forEach(function(r){
+      var lv=r.level?('第 '+r.level+' 注'):'观察';
+      var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>'):'<span class="muted">不买</span>';
+      L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
+         '<td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+         '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
+    });
+    L+='</table>';
+    html+=L+'</div>';
+  });
+  if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); } else { wrap.innerHTML += html; }
+})();
+
 // ---- 整站跟踪 ----
 (function(){
   var t=G.track; if(!t)return;
@@ -2163,7 +2320,7 @@ renderPlan('planB',G.planB,'20 号');
   document.getElementById('tkTable').innerHTML=L+'</table>';
   document.getElementById('tkNote').innerHTML='统计口径：每个方案都按卡片上写的规则执行（进场门槛、阶梯注额、止损），'+
     '命中按各方案赔率折算净利；滚动更新，数据随每晚开奖自动追加。<br>'+
-    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、三连肖 ×3，共 5 个方案，全部计入本表。';
+    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、5 号、8 号、三连肖 ×3，共 7 个方案，全部计入本表。';
 })();
 
 // ---- 10号 / 20号 状态提示 ----

@@ -308,6 +308,8 @@
     <a href="#planArea" id="filterBuy">可买入方案</a>
     <a href="#card10">10 号</a>
     <a href="#card20">20 号</a>
+    <a href="#cardNum8">8 号</a>
+    <a href="#cardNum5">5 号</a>
     <a href="#cardP4">三连肖</a>
     <a href="#cardTrack">整站跟踪</a>
   </nav>
@@ -888,6 +890,47 @@ renderPlan('planB',G.planB,'20 号');
   else { wrap.innerHTML += html; }
 })();
 
+
+// ---- 5 号 / 8 号方案卡 ----
+(function(){
+  var list=G.numPlans||[]; if(!list.length) return;
+  var wrap=document.getElementById('planArea'); if(!wrap) return;
+  var html='';
+  list.forEach(function(p){
+    if(!p) return;
+    var st=p.status||{};
+    var bet=(st.mode==='bet');
+    var fire=(!bet && !st.cool && (st.misses||0)>=(st.need||0));
+    var nowTxt;
+    if(bet){ nowTxt='<b style="color:#d9a441">下注中 · 第 '+st.level+' 注 '+st.stake+' 元（中则净赚 '+Math.round(st.stake*(47/p.N-1))+' 元）</b>'; }
+    else if(st.cool){ nowTxt='<b style="color:#d9a441">冷却中：还剩 '+st.cool+' 期</b>（止损后休整）'; }
+    else if(fire){ nowTxt='<b style="color:#d9a441">可以买：下一期第 '+(p.entry+1)+' 注 '+p.lad[0]+' 元</b>'; }
+    else { nowTxt='观察中｜已连黑 <b>'+(st.misses||0)+'</b> 期（满 '+p.entry+' 期进场）'; }
+    html+='<div class="card reveal" data-plan="1" id="cardNum'+p.N+'" data-has="'+((bet||fire)?1:0)+'" style="margin-top:14px">'+
+      '<h2>'+p.name+'</h2>'+
+      '<div class="muted">'+nowTxt+'</div>'+
+      '<div class="muted" style="margin-top:8px">本期参考 '+p.N+' 号（日干五行选号）</div>'+
+      '<div class="chips" style="margin-top:6px">'+(p.picks||[]).map(function(x){return '<span class="chip num">'+pad2(x)+'</span>';}).join(' ')+'</div>';
+    var L='<table style="margin-top:12px"><tr><th>日期</th><th>期号</th><th>特码</th><th>'+p.N+' 号策略</th><th>当时状态</th><th>建议买入金额</th><th>结果</th></tr>';
+    var pst,amt,pres;
+    if(bet){ pst='第 '+st.level+' 注'; amt=st.stake; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else if(fire){ pst='买入（第 '+(p.entry+1)+' 注）'; amt=p.lad[0]; pres='<span style="color:#d9a441">待开奖</span>'; }
+    else { pst='观察'; amt='—'; pres='<span class="muted">不买</span>'; }
+    L+='<tr class="rownow"><td class="num">'+G.plan10.next_date+'</td><td class="num">'+G.plan10.next_expect+
+       '</td><td style="color:#d9a441">待开</td><td class="muted">待开</td><td>'+pst+'</td><td class="num">'+amt+'</td><td>'+pres+'</td></tr>';
+    (p.log||[]).slice().reverse().forEach(function(r){
+      var lv=r.level?('第 '+r.level+' 注'):'观察';
+      var res=r.level?(r.hit?'<span class="pos">命中 +'+r.pnl+'</span>':'<span class="neg">没中 −'+r.stake+'</span>'):'<span class="muted">不买</span>';
+      L+='<tr><td class="num">'+r.d+'</td><td class="num">'+r.e+'</td><td class="num">'+pad2(r.s)+'</td>'+
+         '<td>'+(r.hit?'<span class="pos">命中</span>':'<span class="neg">没中</span>')+'</td><td>'+lv+
+         '</td><td class="num">'+(r.stake||'—')+'</td><td>'+res+'</td></tr>';
+    });
+    L+='</table>';
+    html+=L+'</div>';
+  });
+  if(wrap.insertAdjacentHTML){ wrap.insertAdjacentHTML('beforeend', html); } else { wrap.innerHTML += html; }
+})();
+
 // ---- 整站跟踪 ----
 (function(){
   var t=G.track; if(!t)return;
@@ -911,7 +954,7 @@ renderPlan('planB',G.planB,'20 号');
   document.getElementById('tkTable').innerHTML=L+'</table>';
   document.getElementById('tkNote').innerHTML='统计口径：每个方案都按卡片上写的规则执行（进场门槛、阶梯注额、止损），'+
     '命中按各方案赔率折算净利；滚动更新，数据随每晚开奖自动追加。<br>'+
-    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、三连肖 ×3，共 5 个方案，全部计入本表。';
+    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、5 号、8 号、三连肖 ×3，共 7 个方案，全部计入本表。';
 })();
 
 // ---- 10号 / 20号 状态提示 ----
