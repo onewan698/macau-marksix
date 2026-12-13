@@ -9,7 +9,9 @@ function n2(nums) {
 }
 
 function perNum(stake, count) {
-  return count ? Math.max(1, Math.round(stake / count)) : stake;
+  if (!count) return stake;
+  const v = stake / count;
+  return Number.isInteger(v) ? v : Math.round(v * 10) / 10;
 }
 
 function formatFromData(d) {
@@ -21,11 +23,17 @@ function formatFromData(d) {
 
   const p10 = d.plan10;
   if (p10 && p10.status && p10.status.mode === "bet" && p10.status.stake > 0) {
-    items.push(`特 ${n2(p10.picks || [])}  各${perNum(p10.status.stake, 10)}`);
+    items.push(`10 号：特 ${n2(p10.picks || [])}  各${perNum(p10.status.stake, 10)}`);
   }
   const pB = d.planB;
   if (pB && pB.status && pB.status.mode === "bet" && pB.status.stake > 0) {
-    items.push(`特 ${n2(pB.picks || [])}  各${perNum(pB.status.stake, 20)}`);
+    items.push(`20 号：特 ${n2(pB.picks || [])}  各${perNum(pB.status.stake, 20)}`);
+  }
+  if (Array.isArray(d.numPlans)) {
+    for (const np of d.numPlans) {
+      if (!np || !np.status || np.status.mode !== "bet" || !(np.status.stake > 0)) continue;
+      items.push(`${np.N} 号：特 ${n2(np.picks || [])}  各${perNum(np.status.stake, np.N)}`);
+    }
   }
   if (d.p4 && Array.isArray(d.p4.rows)) {
     for (const r of d.p4.rows) {
@@ -44,6 +52,11 @@ function formatFromData(d) {
     for (const r of d.p4.rows) {
       const st = r.status || {};
       if (st.mode === "bet") total += st.stake || 0;
+    }
+  }
+  if (Array.isArray(d.numPlans)) {
+    for (const np of d.numPlans) {
+      if (np && np.status && np.status.mode === "bet") total += np.status.stake || 0;
     }
   }
 
@@ -108,6 +121,10 @@ export default {
         ] },
       };
       return new Response(JSON.stringify(formatFromData(fake)), { headers: { "content-type": "application/json" } });
+    }
+    if (url.searchParams.get("dry") === "1") {
+      const r = await buildText(env);
+      return new Response(JSON.stringify(r), { headers: { "content-type": "application/json" } });
     }
     if (url.searchParams.get("run") === "1") {
       const r = await run(env);
