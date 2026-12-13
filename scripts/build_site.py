@@ -751,8 +751,8 @@ P4_CAP = 80
 P4_BASE = 20
 P4_STEP = 5
 P4_ODDS = 30
-_P4X = [("鼠", "虎", "蛇", "猪"), ("鼠", "兔", "蛇", "狗")]
-_P4X_ENTRY = {("鼠", "虎", "蛇", "猪"): 30, ("鼠", "兔", "蛇", "狗"): 40}
+_P4X = []
+_P4X_ENTRY = {}
 _p4x = None
 try:
     _yi6 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
@@ -1540,7 +1540,6 @@ HTML = r"""<!DOCTYPE html>
     <a href="#card20">20 号</a>
     <a href="#cardP4">三连肖</a>
     <a href="#cardZ4">三肖中特</a>
-    <a href="#cardP4X">四连肖</a>
     <a href="#cardTrack">整站跟踪</a>
   </nav>
 
@@ -2141,7 +2140,7 @@ renderPlan('planB',G.planB,'20 号');
   document.getElementById('tkTable').innerHTML=L+'</table>';
   document.getElementById('tkNote').innerHTML='统计口径：每个方案都按卡片上写的规则执行（进场门槛、阶梯注额、止损），'+
     '命中按各方案赔率折算净利；滚动更新，数据随每晚开奖自动追加。<br>'+
-    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、三连肖 ×3、三肖中特 ×3、四连肖 ×2，共 10 个方案，全部计入本表。';
+    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、三连肖 ×3、三肖中特 ×3，共 8 个方案，全部计入本表。';
 })();
 
 // ---- 10号 / 20号 状态提示 ----
