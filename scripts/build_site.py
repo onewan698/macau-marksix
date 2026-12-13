@@ -643,7 +643,7 @@ try:
             _st = 0
             if _lvl is not None:
                 _lv_disp = _lvl + _en4 + 1
-                _st = [50, 60, 70, 80, 90][_lvl]
+                _st = [100, 120, 140, 160, 180][_lvl]
                 if _x:
                     _lvl = None
                 else:
@@ -667,27 +667,27 @@ try:
                     "next_action": "冷却中：还剩 %d 期（之后再看连黑）" % _cool4}
         elif _lvl is None:
             _need4 = max(0, _en4 - _cur4)
-            _nxt4 = ("可以买：下一期第 %d 期 50 元" % (_en4 + 1) if _need4 == 0
-                     else "观察中：还差 %d 期（进场第 %d 期 50 元）" % (_need4, _en4 + 1))
+            _nxt4 = ("可以买：下一期第 %d 期 100 元" % (_en4 + 1) if _need4 == 0
+                     else "观察中：还差 %d 期（进场第 %d 期 100 元）" % (_need4, _en4 + 1))
             _st4 = {"mode": "watch", "misses": _cur4, "need": _en4, "level": None,
                     "stake": 0, "next_action": _nxt4}
         else:
             _st4 = {"mode": "bet", "misses": 0, "need": _en4, "level": _lvl + _en4 + 1,
-                    "stake": [50, 60, 70, 80, 90][_lvl],
-                    "cycle_loss": sum([50, 60, 70, 80, 90][:_lvl]),
-                    "next_action": "下一期第 %d 期 %d 元" % (_lvl + _en4 + 1, [50, 60, 70, 80, 90][_lvl]) if _lvl < 4 else "第 5 期未中止损"}
+                    "stake": [100, 120, 140, 160, 180][_lvl],
+                    "cycle_loss": sum([100, 120, 140, 160, 180][:_lvl]),
+                    "next_action": "下一期第 %d 期 %d 元" % (_lvl + _en4 + 1, [100, 120, 140, 160, 180][_lvl]) if _lvl < 4 else "第 5 期未中止损"}
         _p4rows.append({"trio": "/".join(_t4),
                         "nums": [x for x in range(1, 50)
                                  if ORD[(_yi4 - (x - 1)) % 12] in _set4],
                         "cur": _cur4, "entry": _en4, "status": _st4, "log": _log4[-20:],
                         "since": {"entries": _s_ent, "bets": _s_bets, "hits": _s_hits, "pnl": round(_s_pnl)}})
-    _p4 = {"rows": _p4rows, "entry": 30, "lad": [50, 60, 70, 80, 90]}
+    _p4 = {"rows": _p4rows, "entry": 30, "lad": [100, 120, 140, 160, 180]}
 except Exception:
     _p4 = None
 
 # ---- 三肖中特命中率前 4 组合 ----
-_Z4_TRIOS = [("虎", "龙", "羊"), ("虎", "蛇", "羊"), ("虎", "龙", "蛇")]
-_Z4_ENTRY = {("虎", "龙", "羊"): 4, ("虎", "蛇", "羊"): 6, ("虎", "龙", "蛇"): 3}
+_Z4_TRIOS = []
+_Z4_ENTRY = {}
 _z4 = None
 try:
     _yi5 = ZIDX[_yz_of(draws[-1]["openTime"][:10])]
@@ -1557,7 +1557,6 @@ HTML = r"""<!DOCTYPE html>
     <a href="#card10">10 号</a>
     <a href="#card20">20 号</a>
     <a href="#cardP4">三连肖</a>
-    <a href="#cardZ4">三肖中特</a>
     <a href="#cardTrack">整站跟踪</a>
   </nav>
 
@@ -2160,7 +2159,7 @@ renderPlan('planB',G.planB,'20 号');
   document.getElementById('tkTable').innerHTML=L+'</table>';
   document.getElementById('tkNote').innerHTML='统计口径：每个方案都按卡片上写的规则执行（进场门槛、阶梯注额、止损），'+
     '命中按各方案赔率折算净利；滚动更新，数据随每晚开奖自动追加。<br>'+
-    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、三连肖 ×3、三肖中特 ×3，共 8 个方案，全部计入本表。';
+    '<b>统计范围</b>：整站全部方案——10 号特码、20 号特码、三连肖 ×3，共 5 个方案，全部计入本表。';
 })();
 
 // ---- 10号 / 20号 状态提示 ----
