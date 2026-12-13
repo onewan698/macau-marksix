@@ -69,7 +69,7 @@ if real and real.get("mode") == "watch":
                           "hit": _hit0, "bet": str(_d0) in _bet_dates})
 
 # ---- 实票方案：10 号（10 连黑 3 期 且 20 连黑 1 期 → 押第 4~8 期）----
-TRACK_START = '2026-12-10'
+TRACK_START = '2026-12-13'
 
 T_LAD = [300, 400, 500, 600, 800]         # 10 号，每中净赚 ≈520
 T_ENTRY = 3                               # 10 号：连黑 3 期
@@ -2470,7 +2470,7 @@ html = (HTML
         .replace("__KHB__", HASHES[0][32:])
         .replace("__HASHES__", json.dumps(HASHES[1:]))
         .replace("__K1__", kH[:32])
-        .replace("__K2__", kH[32:]))
+        .replace("__K2__", kH[32:]).replace("自 2026-12-10 起", "自 %s 起" % TRACK_START))
 out = ROOT / "site"
 out.mkdir(exist_ok=True)
 (out / "index.html").write_text(html, encoding="utf-8")
