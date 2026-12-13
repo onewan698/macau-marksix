@@ -226,6 +226,11 @@ def main():
                 merged[rec["expect"]] = rec
                 print("已获取: %s 特码=%d" % (rec["expect"], rec["special"]), flush=True)
                 break
+    # 校验最近 3 期：重抓覆盖，防止源站短暂异常/串期
+    for _off in range(3):
+        _rec = fetch_one(issue_for_date(now - timedelta(days=_off)))
+        if _rec:
+            merged[_rec["expect"]] = _rec
     draws = sorted(merged.values(), key=lambda d: d["expect"], reverse=True)
     out.mkdir(parents=True, exist_ok=True)
     (out / "draws_raw.json").write_text(json.dumps(draws, ensure_ascii=False, indent=1), encoding="utf-8")
