@@ -15,7 +15,8 @@ export default {
     const url = new URL(request.url);
     // 防跨站盗用接口：第三方站点发起的请求直接拒绝
     const sfs = request.headers.get('sec-fetch-site');
-    if (sfs === 'cross-site') return j({error:'forbidden'}, 403);
+    // 只拦跨站调用接口；跨站打开页面（如从微信/企业微信点进来）放行
+    if (sfs === 'cross-site' && url.pathname.startsWith('/api/')) return j({error:'forbidden'}, 403);
     const ip = request.headers.get('cf-connecting-ip') || '0.0.0.0';
     if (url.pathname === '/api/pushdata'){
       if (request.headers.get('x-push-key') !== SECRET) return j({error:'forbidden'}, 403);
