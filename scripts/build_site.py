@@ -2297,6 +2297,10 @@ renderPlan('planB',G.planB,'20 号');
   document.getElementById('tkSum').innerHTML='起点 '+t.start+' ｜ 已下注 <b>'+tot.bets+'</b> 期，进场 <b>'+tot.entries+
     '</b> 轮，命中 <b>'+tot.hits+'</b> 次，累计盈亏 <b class="'+cls+'">'+(tot.pnl>=0?'+':'')+tot.pnl+' 元</b>';
   var L='<table><tr><th>方案</th><th>进场轮数</th><th>下注期数</th><th>命中次数</th><th>盈亏</th></tr>';
+  // 合计放在表头下方：卡片折叠时也能直接看到
+  L+='<tr class="rownow"><td><b>合计</b></td><td class="num"><b>'+tot.entries+'</b></td><td class="num"><b>'+
+     tot.bets+'</b></td><td class="num"><b>'+tot.hits+'</b></td><td class="num '+cls+'"><b>'+(tot.pnl>=0?'+':'')+tot.pnl+
+     '</b></td></tr>';
   var rows=(t.rows||[]).filter(function(r){ return (r.bets||0)>0; });
   if(!rows.length){
     L+='<tr><td colspan="5" class="muted">暂无下单记录（所有方案都在观察中）</td></tr>';
@@ -2306,9 +2310,6 @@ renderPlan('planB',G.planB,'20 号');
        '</td><td class="num">'+r.hits+'</td><td class="num '+(r.pnl>=0?'pos':'neg')+'">'+
        (r.pnl>=0?'+':'')+r.pnl+'</td></tr>';
   });
-  L+='<tr class="rownow"><td><b>合计</b></td><td class="num"><b>'+tot.entries+'</b></td><td class="num"><b>'+
-     tot.bets+'</b></td><td class="num"><b>'+tot.hits+'</b></td><td class="num '+cls+'"><b>'+(tot.pnl>=0?'+':'')+tot.pnl+
-     '</b></td></tr>';
   document.getElementById('tkTable').innerHTML=L+'</table>';
   document.getElementById('tkNote').innerHTML='统计口径：每个方案都按卡片上写的规则执行（进场门槛、阶梯注额、止损），'+
     '命中按各方案赔率折算净利；滚动更新，数据随每晚开奖自动追加。<br>'+
