@@ -15,33 +15,40 @@ function perNum(stake, count) {
 }
 
 function formatFromData(d) {
-
   const exp = (d.plan10 && d.plan10.next_expect) || "";
   const date = (d.plan10 && d.plan10.next_date) || "";
   const items = [];
   const groups = {};
 
+  // 可买 = 已在下注中（bet）或 刚满足条件本期进场（fire，用阶梯第 1 档）
+  const isFire = (st) => st && st.mode !== "bet" && !(st.cool > 0) &&
+    (st.misses || 0) >= (st.need || 0);
+
+  const perNumber = new Map();
+  const addPlan = (picks, N, stake) => {
+    if (!(stake > 0)) return;
+    const per = stake / N;
+    for (const n of (picks || [])) perNumber.set(n, (perNumber.get(n) || 0) + per);
+  };
+
   const p10 = d.plan10;
   const pB = d.planB;
-  // 每个号码的合计单号金额 = 所有包含该号的方案单号金额之和
-  const perNumber = new Map();
-  {
-    const add = (picks, N, stake) => {
-      const per = stake / N;
-      for (const n of picks) perNumber.set(n, (perNumber.get(n) || 0) + per);
-    };
-    if (p10 && p10.status && p10.status.mode === "bet" && p10.status.stake > 0)
-      add(p10.picks || [], 10, p10.status.stake);
-    if (pB && pB.status && pB.status.mode === "bet" && pB.status.stake > 0)
-      add(pB.picks || [], 20, pB.status.stake);
-    if (Array.isArray(d.numPlans)) {
-      for (const np of d.numPlans) {
-        if (np && np.status && np.status.mode === "bet" && np.status.stake > 0)
-          add(np.picks || [], np.N, np.status.stake);
-      }
-    }
+  if (p10 && p10.status) {
+    if (p10.status.mode === "bet" && p10.status.stake > 0) addPlan(p10.picks, 10, p10.status.stake);
+    else if (isFire(p10.status)) addPlan(p10.picks, 10, (p10.lad && p10.lad[0]) || 0);
   }
-  let numPlansTotal = 0;
+  if (pB && pB.status) {
+    if (pB.status.mode === "bet" && pB.status.stake > 0) addPlan(pB.picks, 20, pB.status.stake);
+    else if (isFire(pB.status)) addPlan(pB.picks, 20, (pB.lad && pB.lad[0]) || 0);
+  }
+  const nums = Array.isArray(d.numPlans) ? d.numPlans : [];
+  for (const np of nums) {
+    if (!np || !np.status) continue;
+    if (np.status.mode === "bet" && np.status.stake > 0) addPlan(np.picks, np.N, np.status.stake);
+    else if (isFire(np.status)) addPlan(np.picks, np.N, (np.lad && np.lad[0]) || 0);
+  }
+
+  let numTotal = 0;
   {
     const byAmount = new Map();
     for (const [n, amt] of perNumber) {
@@ -49,23 +56,33 @@ function formatFromData(d) {
       if (!byAmount.has(key)) byAmount.set(key, []);
       byAmount.get(key).push(n);
     }
-    const groups = [...byAmount.entries()].sort((a, b) => b[0] - a[0]);
-    for (const [amt, nums] of groups) {
-      nums.sort((a, b) => a - b);
-      numPlansTotal += Math.round(amt * nums.length);
-      items.push(`特 ${n2(nums)}  各${amt}`);
+    const gs = [...byAmount.entries()].sort((a, b) => b[0] - a[0]);
+    for (const [amt, list] of gs) {
+      list.sort((a, b) => a - b);
+      numTotal += Math.round(amt * list.length);
+      items.push(`特 ${n2(list)}  各${amt}`);
     }
   }
 
-  let total = 0;
+  // 三连肖
+  let p4Total = 0;
   if (d.p4 && Array.isArray(d.p4.rows)) {
+    const lad0 = (d.p4.lad && d.p4.lad[0]) || 0;
+    const lines = [];
     for (const r of d.p4.rows) {
       const st = r.status || {};
-      if (st.mode === "bet") total += st.stake || 0;
+      let amt = 0;
+      if (st.mode === "bet" && st.stake > 0) amt = st.stake;
+      else if (isFire(st)) amt = lad0;
+      if (amt > 0) {
+        p4Total += amt;
+        lines.push(`${(r.trio || "").replace(/\//g, " ")}-${amt}`);
+      }
     }
+    if (lines.length) groups["三连肖："] = lines;
   }
-  total += numPlansTotal;
 
+  const total = numTotal + p4Total;
   if (total === 0) return { text: "", reason: "no-plans" };
 
   const lines = [`${exp} 期 · ${date}`];
