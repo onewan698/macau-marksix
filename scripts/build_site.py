@@ -109,7 +109,10 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
         h20 = sp in pk20
         if cool_left > 0:
             cool_left -= 1
-        if lvl is None and cool_left == 0 and p10 >= entry10 and p20 >= entry20:
+            _cooling = True
+        else:
+            _cooling = False
+        if not _cooling and lvl is None and p10 >= entry10 and p20 >= entry20:
             lvl = 0
             entries += 1
             if since and str(d) >= since:
@@ -1126,7 +1129,10 @@ def _sim_num(N, lad, entry, cool):
         _in = draws[i]["openTime"][:10] >= TRACK_START
         if cool_left > 0:
             cool_left -= 1
-        if lvl is None and cool_left == 0 and prev >= entry:
+            _cooling = True
+        else:
+            _cooling = False
+        if not _cooling and lvl is None and prev >= entry:
             lvl = 0
             ent += 1
             if _in:
