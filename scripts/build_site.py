@@ -87,7 +87,7 @@ def _picks20(hist, date_):
     extra = rng.sample([x for x in range(1, 50) if x not in base], 20 - len(base))
     return set(base + extra)
 
-def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, since=None, cool=0):
+def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, since=None, cool=0, switch=None):
     """观察期不买；10 号连黑 entry10 期且 20 号连黑 entry20 期后进场；中一次回观察；末档未中止损。"""
     bank = 0.0
     lvl = None
@@ -107,6 +107,9 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
         sp = draws[i]["special"]
         h10 = sp in pk10
         h20 = sp in pk20
+        _cool_use = cool
+        if switch and str(d) < switch[0]:
+            _cool_use = switch[1]
         if cool_left > 0:
             cool_left -= 1
             _cooling = True
@@ -137,7 +140,7 @@ def _sim_plan(lad, mult, entry10, entry20, bet="10", first_level=4, start=30, si
                 if lvl >= len(lad):
                     stops += 1
                     lvl = None
-                    cool_left = cool
+                    cool_left = _cool_use
             if since and str(d) >= since:
                 s_bets += 1
                 s_pnl += pnl
@@ -1111,7 +1114,7 @@ def _subsetN(nums, n, d):
         i += 1
     return sorted(out)
 
-def _sim_num(N, lad, entry, cool):
+def _sim_num(N, lad, entry, cool, switch=None):
     lvl = None
     prev = 0
     bank = 0.0
@@ -1127,12 +1130,15 @@ def _sim_num(N, lad, entry, cool):
         sp = draws[i]["special"]
         hit = sp in pk
         _in = draws[i]["openTime"][:10] >= TRACK_START
+        _ent_use, _cool_use = entry, cool
+        if switch and str(d) < switch[0]:
+            _ent_use, _cool_use = switch[1], switch[2]
         if cool_left > 0:
             cool_left -= 1
             _cooling = True
         else:
             _cooling = False
-        if not _cooling and lvl is None and prev >= entry:
+        if not _cooling and lvl is None and prev >= _ent_use:
             lvl = 0
             ent += 1
             if _in:
@@ -1154,7 +1160,7 @@ def _sim_num(N, lad, entry, cool):
                 if lvl >= 5:
                     stops += 1
                     lvl = None
-                    cool_left = cool
+                    cool_left = _cool_use
             if _in:
                 s_bets += 1
                 s_pnl += pnl
@@ -1198,6 +1204,18 @@ try:
     _p8["name"] = "8 号特码方案"
 except Exception as _e:
     print("号码数方案生成失败:", _e)
+
+# 整站跟踪：2026-12-18 之前按旧参数，之后按新参数
+try:
+    _t_sw = _sim_plan(T_LAD, 3.6, T_ENTRY, T_ENTRY20, bet="10", first_level=4,
+                      since=TRACK_START, cool=10, switch=("2026-12-18", 8))
+    _t_stat["since"] = _t_sw[0]["since"]
+    _p5_sw = _sim_num(5, [100, 150, 200, 250, 300], 5, 5, switch=("2026-12-18", 6, 5))
+    _p5["stat"]["since"] = _p5_sw["stat"]["since"]
+    _p8_sw = _sim_num(8, [120, 200, 280, 360, 440], 3, 5, switch=("2026-12-18", 5, 3))
+    _p8["stat"]["since"] = _p8_sw["stat"]["since"]
+except Exception as _e:
+    print("跟踪切换模拟失败:", _e)
 
 _track_rows = []
 def _tk(name, sc):
