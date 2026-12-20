@@ -1,7 +1,9 @@
 name: nightly
 "on":
   schedule:
-    - cron: "33 13 * * *"   # 每天北京时间 21:33（UTC 13:33）
+    - cron: "33 13 * * *"   # 每天北京时间 21:33（主调度）
+    - cron: "40 13 * * *"   # 备用调度 21:40
+    - cron: "50 13 * * *"   # 备用调度 21:50
   workflow_dispatch: {}
   push:
     paths:
@@ -24,7 +26,24 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 判断今日数据是否已入库
+        id: check
+        run: |
+          python - <<'EOF'
+          import json, datetime, os
+          now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
+          issue = f"{now.year}{now.timetuple().tm_yday:03d}"
+          data = json.load(open("data/draws_raw.json"))
+          latest = max(x["expect"] for x in data)
+          print(f"today={issue} latest={latest}")
+          need = "false" if latest >= issue else "true"
+          print(f"need={need}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("need=" + need + "\n")
+          EOF
+
       - name: 刷新开奖数据（无新数据则 10 秒后再刷一次）
+        if: github.event_name != 'schedule' || steps.check.outputs.need == 'true'
         run: |
           before=$(python -c "import json;print(json.load(open('data/draws_raw.json'))[-1]['expect'])")
           python scripts/fetch_draws.py --days 7 --workers 5 || true
@@ -36,15 +55,19 @@ jobs:
           fi
 
       - name: 结算实票（观察模式）
+        if: github.event_name != 'schedule' || steps.check.outputs.need == 'true'
         run: python scripts/record_real.py
 
       - name: 连黑观察
+        if: github.event_name != 'schedule' || steps.check.outputs.need == 'true'
         run: python scripts/streak_watch.py
 
       - name: 重建网站
+        if: github.event_name != 'schedule' || steps.check.outputs.need == 'true'
         run: python scripts/build_site.py
 
       - name: 冒烟测试
+        if: github.event_name != 'schedule' || steps.check.outputs.need == 'true'
         run: |
           python - <<'EOF'
           import re, pathlib
@@ -57,11 +80,13 @@ jobs:
           node scripts/site_smoke_test.js /tmp/site.js VIP-JAST-VL9Z
 
       - name: 发布 index.html
+        if: github.event_name != 'schedule' || steps.check.outputs.need == 'true'
         run: |
           cp site/index.html index.html
           rm -f payload.json
 
       - name: 提交数据与站点
+        if: github.event_name != 'schedule' || steps.check.outputs.need == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -75,6 +100,7 @@ jobs:
           fi
 
       - name: 部署到 Cloudflare Pages
+        if: github.event_name != 'schedule' || steps.check.outputs.need == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
