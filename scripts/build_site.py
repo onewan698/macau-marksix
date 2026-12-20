@@ -1395,6 +1395,10 @@ HTML = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>数据档案馆</title>
+<meta name="application-name" content="数据档案馆">
+<meta name="apple-mobile-web-app-title" content="数据档案馆">
+<meta property="og:title" content="数据档案馆">
+<meta property="og:site_name" content="数据档案馆">
 <style>
   :root{--bg:#f2f6fc;--panel:#ffffff;--line:#e3e9f3;--tx:#172033;--dim:#5f6b7f;
         --red:#d93a3a;--blue:#2563eb;--green:#1f9d5c;--gold:#b4801a;}
