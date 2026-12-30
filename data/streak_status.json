@@ -1,13 +1,12 @@
 {
- "updated": "2026-12-29",
+ "updated": "2026-12-30",
  "strategy": "日干五行相生",
- "streak": 0,
+ "streak": 1,
  "last_win": "2026-12-29",
  "entry_after": 8,
  "signal": false,
- "next_date": "2026-12-30",
+ "next_date": "2026-12-31",
  "next_picks": [
-  8,
   9,
   16,
   17,
@@ -16,7 +15,8 @@
   26,
   27,
   30,
-  31
+  31,
+  34
  ],
  "next_stake_if_entry": 100,
  "stop_level": 12,
