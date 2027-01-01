@@ -1014,13 +1014,12 @@ try:
     _today_s = datetime.now().strftime("%Y-%m-%d")
     if _last_ds < _today_s:
         _nd_date = _today_s
-        _nd_expect = str(int(draws[-1]["expect"])
-                         + (datetime.strptime(_today_s, "%Y-%m-%d")
-                            - datetime.strptime(_last_ds, "%Y-%m-%d")).days)
     else:
         _nd_date = (datetime.strptime(_last_ds, "%Y-%m-%d")
                     + timedelta(days=1)).strftime("%Y-%m-%d")
-        _nd_expect = str(int(draws[-1]["expect"]) + 1)
+    # 期号 = 年份 + 当年第几天（跨年时不能简单 +1，2026366 → 应为 2027001）
+    _d_nd = datetime.strptime(_nd_date, "%Y-%m-%d")
+    _nd_expect = "%d%03d" % (_d_nd.year, _d_nd.timetuple().tm_yday)
     _p_stat, _p_status, _p_log = _sim_ping(P_ENTRY)
     _p_compare = []
     for _N in (1, 2, 4, 6, 8):
